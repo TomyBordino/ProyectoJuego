@@ -112,11 +112,13 @@ func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: boo
 	_ultima_oleada_superada = numero
 	# Tras un Jefe, primero la Reliquia; si ya no quedan, directo a la tienda.
 	if fue_oleada_de_jefe and _selector_reliquias.abrir(_estado.reliquias):
+		_core.set_controles_activos(false)
 		return
 	_abrir_tienda()
 
 
 func _abrir_tienda() -> void:
+	_core.set_controles_activos(false)
 	_estado.aplicar_interes() # Reliquia Cáliz de la Usura (0 si no la tenés).
 	_tienda.abrir(_ultima_oleada_superada)
 
@@ -137,6 +139,7 @@ func _on_reliquias_cambiadas() -> void:
 
 func _on_siguiente_oleada_presionada() -> void:
 	_tienda.cerrar()
+	_core.set_controles_activos(true)
 	_oleadas.iniciar_siguiente_oleada()
 
 

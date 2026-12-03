@@ -2,6 +2,8 @@ class_name Core
 extends StaticBody2D
 ## El Núcleo Mágico: estático en el centro. Delega la vida en HealthComponent
 ## y el ataque en GestorDeRunas; solo re-emite señales hacia afuera.
+## Controles directos del jugador: PulsoSobrecarga (clic izq./Espacio) y
+## EnfoquePrioridad (clic der.).
 
 signal health_changed(current: int, maximum: int)
 signal destroyed
@@ -16,6 +18,8 @@ signal danado(cantidad: int)
 @onready var health: HealthComponent = $HealthComponent
 @onready var runas: GestorDeRunas = $GestorDeRunas
 @onready var _flash: FlashComponent = $FlashComponent
+@onready var pulso: PulsoSobrecarga = $PulsoSobrecarga
+@onready var enfoque: EnfoquePrioridad = $EnfoquePrioridad
 
 
 func _ready() -> void:
@@ -55,8 +59,17 @@ func _on_health_changed(current: int, maximum: int) -> void:
 	queue_redraw()
 
 
+## Main los apaga fuera del combate (tienda, reliquias, game over).
+func set_controles_activos(activos: bool) -> void:
+	pulso.activo = activos
+	enfoque.activo = activos
+	if not activos:
+		enfoque.limpiar()
+
+
 func _on_died() -> void:
 	runas.set_activo(false)
+	set_controles_activos(false)
 	destroyed.emit()
 
 

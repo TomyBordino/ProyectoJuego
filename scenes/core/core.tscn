@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://scenes/core/anillo_runas_visual.gd" id="11_anillo"]
 [ext_resource type="Shader" path="res://scenes/efectos/flash.gdshader" id="12_flash"]
 [ext_resource type="Script" path="res://components/flash_component.gd" id="13_flash_component"]
+[ext_resource type="Script" path="res://scenes/core/pulso_sobrecarga.gd" id="14_pulso"]
+[ext_resource type="Script" path="res://scenes/core/enfoque_prioridad.gd" id="15_enfoque"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
 resource_local_to_scene = true
@@ -43,3 +45,11 @@ gestor = NodePath("../GestorDeRunas")
 [node name="FlashComponent" type="Node" parent="."]
 script = ExtResource("13_flash_component")
 duracion = 0.1
+
+[node name="PulsoSobrecarga" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
+script = ExtResource("14_pulso")
+gestor = NodePath("../GestorDeRunas")
+
+[node name="EnfoquePrioridad" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
+script = ExtResource("15_enfoque")
+gestor = NodePath("../GestorDeRunas")

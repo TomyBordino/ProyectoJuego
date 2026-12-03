@@ -11,6 +11,12 @@ extends Node2D
 ##   [Bola de Fuego] → [+1 proyectil] → [+25% daño] → [Chispa] → ...
 ##
 ## Una ranura vacía o una ACTIVA cortan la cadena.
+##
+## Interacción del jugador:
+## - `objetivo_prioritario` (Enfoque de Prioridad): si está vivo y dentro
+##   del alcance de una runa, esa runa le dispara antes que al más cercano.
+## - `acelerar_recarga()` (Pulso de Sobrecarga): las recargas avanzan más
+##   rápido durante unos segundos.
 
 signal runa_equipada(ranura: int, runa: RunaData)
 signal runa_desequipada(ranura: int, runa: RunaData)
@@ -18,6 +24,7 @@ signal runa_lanzada(ranura: int, runa: RunaData, objetivo: Node2D)
 signal proyectil_creado(proyectil: Node2D)
 ## Se emite cada vez que cambia el anillo (útil para refrescar la UI).
 signal estadisticas_recalculadas
+signal objetivo_prioritario_cambiado(enemigo: Enemy)
 
 @export_range(1, 12) var cantidad_ranuras: int = 6
 ## Puede contener huecos vacíos (<empty>) para dejar ranuras libres.
@@ -42,6 +49,18 @@ var _forma: CircleShape2D
 ## (Núcleo Inestable); devuelve false si no puede pagar.
 var pago_vida: Callable
 
+## Enemigo marcado por el jugador (null = ninguno). Lo asigna EnfoquePrioridad.
+var objetivo_prioritario: Enemy = null:
+	set(valor):
+		if valor == objetivo_prioritario:
+			return
+		objetivo_prioritario = valor
+		objetivo_prioritario_cambiado.emit(valor)
+
+## Velocidad a la que avanzan las recargas (1.0 normal, 1.5 = +50%).
+var _velocidad_recarga: float = 1.0
+var _aceleracion_restante: float = 0.0
+
 ## Bonus de daño por elemento del Núcleo elegido {RunaData.Elemento: 0.2}.
 var _bonus_por_elemento: Dictionary = {}
 
@@ -60,16 +79,24 @@ func _physics_process(delta: float) -> void:
 	if not _activo:
 		return
 
+	if _aceleracion_restante > 0.0:
+		_aceleracion_restante -= delta
+		if _aceleracion_restante <= 0.0:
+			_aceleracion_restante = 0.0
+			_velocidad_recarga = 1.0
+	var avance: float = delta * _velocidad_recarga
+
 	for i: int in cantidad_ranuras:
 		var stats: EstadisticasHechizo = _estadisticas[i]
 		if stats == null:
 			continue # Vacía o modificador: no dispara.
 
-		_cooldowns_restantes[i] = maxf(_cooldowns_restantes[i] - delta, 0.0)
+		_cooldowns_restantes[i] = maxf(_cooldowns_restantes[i] - avance, 0.0)
 		if _cooldowns_restantes[i] > 0.0:
 			continue
 
-		# Cada runa busca dentro de SU alcance; si nadie está, espera cargada.
+		# Cada runa busca dentro de SU alcance (el prioritario primero); si
+		# nadie está, espera cargada.
 		var objetivo: Enemy = buscar_objetivo_mas_cercano(stats.alcance)
 		if objetivo == null or not _pagar_costo(stats):
 			continue
@@ -197,8 +224,38 @@ func set_activo(activo: bool) -> void:
 	_activo = activo
 
 
+## Pulso de Sobrecarga: durante `duracion` las recargas avanzan
+## (1 + bonus) veces más rápido. Si ya estaba acelerado, se renueva.
+func acelerar_recarga(bonus: float, duracion: float) -> void:
+	_velocidad_recarga = maxf(_velocidad_recarga, 1.0 + bonus)
+	_aceleracion_restante = maxf(_aceleracion_restante, duracion)
+
+
+func get_aceleracion_restante() -> float:
+	return _aceleracion_restante
+
+
+func esta_acelerado() -> bool:
+	return _aceleracion_restante > 0.0
+
+
+## true si alguna runa ACTIVA equipada llega a `enemigo`.
+func esta_en_alcance(enemigo: Node2D) -> bool:
+	if not is_instance_valid(enemigo):
+		return false
+	var distancia: float = global_position.distance_to(enemigo.global_position)
+	for stats: EstadisticasHechizo in _estadisticas:
+		if stats != null and distancia <= stats.alcance:
+			return true
+	return false
+
+
 func buscar_objetivo_mas_cercano(alcance: float = -1.0) -> Enemy:
 	var limite: float = rango if alcance <= 0.0 else alcance
+	# Enfoque de Prioridad: si el marcado está vivo y a tiro, es el elegido.
+	if _prioritario_valido() and global_position.distance_squared_to(
+			objetivo_prioritario.global_position) <= limite * limite:
+		return objetivo_prioritario
 	var mas_cercano: Enemy = null
 	var menor_dist_sq: float = limite * limite
 	for area: Area2D in _area_deteccion.get_overlapping_areas():
@@ -213,6 +270,15 @@ func buscar_objetivo_mas_cercano(alcance: float = -1.0) -> Enemy:
 
 
 # --- Interno ---------------------------------------------------------------
+
+func _prioritario_valido() -> bool:
+	if objetivo_prioritario == null:
+		return false
+	if not is_instance_valid(objetivo_prioritario) or objetivo_prioritario.is_dying():
+		objetivo_prioritario = null
+		return false
+	return true
+
 
 func _recalcular_estadisticas() -> void:
 	_estadisticas.fill(null)
