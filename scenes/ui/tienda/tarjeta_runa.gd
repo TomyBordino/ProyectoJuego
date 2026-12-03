@@ -63,7 +63,7 @@ func _ready() -> void:
 
 ## `nivel_fusion` (solo runas): nivel al que subiría tu runa (2 o 3), 0 = no.
 ## `texto_boton` y `habilitado` los decide TiendaUI (precio, lugar, glifo...).
-func mostrar(item: ItemTienda, precio: int, texto_boton: String, habilitado: bool,
+func mostrar(item: ItemTienda, _precio: int, texto_boton: String, habilitado: bool,
 		en_oferta: bool = false, nivel_fusion: int = 0) -> void:
 	modulate = Color.WHITE
 	_candado.show()
@@ -104,8 +104,6 @@ func mostrar(item: ItemTienda, precio: int, texto_boton: String, habilitado: boo
 	_stats.visible = not _stats.text.is_empty()
 	_evolucion.visible = not _evolucion.text.is_empty()
 
-	if en_oferta and habilitado and texto_boton.begins_with("Comprar ("):
-		texto_boton = "Comprar (%d, antes %d)" % [precio, item.get_costo()]
 	_boton_comprar.text = texto_boton
 	_boton_comprar.disabled = not habilitado
 

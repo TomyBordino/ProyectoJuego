@@ -35,6 +35,19 @@ const ESCENA_TARJETA: PackedScene = preload("res://scenes/ui/tienda/tarjeta_runa
 ## Una ubicación es Vector2i(Origen, índice).
 const SIN_UBICACION: Vector2i = Vector2i(-1, -1)
 
+## Probabilidad de rareza (%) por tramo de oleadas:
+##   [hasta_oleada, Común, Rara, Épica]. Más allá de 20 usa la última fila.
+const TABLA_RAREZA: Array = [
+	[3, 80.0, 18.0, 2.0],
+	[7, 65.0, 28.0, 7.0],
+	[12, 50.0, 35.0, 15.0],
+	[20, 35.0, 40.0, 25.0],
+]
+## Inflación: precio_final = precio_base * (1.0 + oleada * 0.04).
+const INFLACION_POR_OLEADA: float = 0.04
+## Con suerte 1.0 se traslada la mitad del % de Común a Rara (60%) y Épica (40%).
+const TRASLADO_POR_SUERTE: float = 0.5
+
 @export var runas_disponibles: Array[RunaData] = []
 @export var mejoras_disponibles: Array[MejoraNucleoData] = []
 @export var glifos_disponibles: Array[GlifoMejoraData] = []
@@ -71,6 +84,8 @@ var _en_oferta: Array[bool] = []
 var _bloqueadas: Array[bool] = []
 ## Tarjeta del glifo que se está aplicando (-1 = ninguna).
 var _indice_glifo: int = -1
+## Oleada recién superada: define rareza e inflación de precios.
+var _oleada_actual: int = 1
 var _costo_reroll: int = 0
 var _sel_origen: Origen = Origen.NINGUNO
 var _sel_indice: int = -1
@@ -145,6 +160,7 @@ func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas,
 
 func abrir(oleada_superada: int) -> void:
 	_titulo.text = "Oleada %d superada" % oleada_superada
+	_oleada_actual = maxi(oleada_superada, 1)
 	_costo_reroll = costo_reroll_inicial
 	_deseleccionar()
 	_runas_de_la_oleada = _gestor_runas.get_runas_equipadas()
@@ -212,7 +228,7 @@ func _generar_item(ids_en_venta: Array[String]) -> ItemTienda:
 	if tirada >= peso_runa and tirada < peso_runa + peso_mejora \
 			and not mejoras_disponibles.is_empty():
 		return ItemTienda.de_mejora(mejoras_disponibles.pick_random(),
-				ItemTienda.tirar_rareza(_stats_nucleo.suerte))
+				sortear_rareza_segun_oleada(_oleada_actual, _stats_nucleo.suerte) as ItemTienda.Rareza)
 	if tirada >= peso_runa + peso_mejora and not glifos_disponibles.is_empty():
 		return ItemTienda.de_glifo(glifos_disponibles.pick_random())
 	# Runa sin repetir las que ya están en venta (mientras alcance el catálogo).
@@ -229,12 +245,42 @@ func _generar_item(ids_en_venta: Array[String]) -> ItemTienda:
 	return ItemTienda.de_runa(runa)
 
 
-func get_precio_oferta(indice: int) -> int:
+## Sorteo ponderado de rareza (devuelve ItemTienda.Rareza como int) según
+## la tabla de oleadas. La suerte traslada probabilidad de Común a Rara/Épica.
+func sortear_rareza_segun_oleada(oleada: int, suerte: float) -> int:
+	var fila: Array = TABLA_RAREZA[TABLA_RAREZA.size() - 1]
+	for tramo: Array in TABLA_RAREZA:
+		if oleada <= int(tramo[0]):
+			fila = tramo
+			break
+	var comun: float = fila[1]
+	var rara: float = fila[2]
+	var epica: float = fila[3]
+	var traslado: float = comun * clampf(suerte * TRASLADO_POR_SUERTE, 0.0, 0.9)
+	comun -= traslado
+	rara += traslado * 0.6
+	epica += traslado * 0.4
+
+	var tirada: float = randf() * (comun + rara + epica)
+	if tirada < epica:
+		return ItemTienda.Rareza.EPICA
+	if tirada < epica + rara:
+		return ItemTienda.Rareza.RARA
+	return ItemTienda.Rareza.COMUN
+
+
+## Precio con rareza (ya incluida en get_costo) e inflación por oleada,
+## antes de descuentos.
+func get_precio_base(indice: int) -> int:
 	var item: ItemTienda = _ofertas[indice]
 	if item == null:
 		return 0
-	var costo: int = item.get_costo()
-	return roundi(costo * (1.0 - descuento_oferta)) if _en_oferta[indice] else costo
+	return roundi(item.get_costo() * (1.0 + _oleada_actual * INFLACION_POR_OLEADA))
+
+
+func get_precio_oferta(indice: int) -> int:
+	var precio: int = get_precio_base(indice)
+	return roundi(precio * (1.0 - descuento_oferta)) if _en_oferta[indice] else precio
 
 
 func _on_bloqueo_cambiado(bloqueada: bool, indice: int) -> void:
@@ -642,6 +688,8 @@ func _refrescar_tarjeta(indice: int) -> void:
 	var precio: int = get_precio_oferta(indice)
 	var puede_pagar: bool = _estado.puede_pagar(precio)
 	var texto: String = "Comprar (%d)" % precio
+	if _en_oferta[indice]:
+		texto = "Comprar (%d, antes %d)" % [precio, get_precio_base(indice)]
 	var habilitado: bool = puede_pagar and not seleccionando_objetivo_glifo
 	var nivel_fusion: int = 0
 

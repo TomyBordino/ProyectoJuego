@@ -23,7 +23,10 @@ var _tiempo: float = 0.0
 func _init() -> void:
 	toggle_mode = true
 	focus_mode = Control.FOCUS_NONE
-	custom_minimum_size = Vector2(150, 92)
+	custom_minimum_size = Vector2(118, 92)
+	# Hasta 8 ranuras + el panel de sinergias deben entrar en 1280 px.
+	add_theme_font_size_override(&"font_size", 12)
+	clip_text = true
 	set_process(false)
 
 
@@ -131,7 +134,7 @@ func _dibujar_medidor_danio() -> void:
 	var margen: float = 7.0
 	var ancho: float = size.x - margen * 2.0
 	var y_barra: float = size.y - 8.0
-	var texto: String = "Daño ronda: %s (%d%%)" % [formatear_miles(roundi(_danio)),
+	var texto: String = "Ronda: %s (%d%%)" % [formatear_miles(roundi(_danio)),
 			roundi(_porcentaje * 100.0)]
 	var fuente: Font = get_theme_default_font()
 	draw_string(fuente, Vector2(margen, y_barra - 4.0), texto, HORIZONTAL_ALIGNMENT_CENTER,

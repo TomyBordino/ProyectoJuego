@@ -277,6 +277,23 @@ func lanzar_replica(ranura: int) -> void:
 		_lanzar(ranura, objetivo, true)
 
 
+## Sinergia Arcano 4: todas las ACTIVAS disparan a la vez, gratis (como
+## réplicas: sin cooldown, costo de vida ni Eco). Devuelve true si al menos
+## una tenía objetivo.
+func lanzar_todas() -> bool:
+	if not _activo:
+		return false
+	var disparo: bool = false
+	for i: int in cantidad_ranuras:
+		if _estadisticas[i] == null:
+			continue
+		var objetivo: Enemy = buscar_objetivo_mas_cercano(_estadisticas[i].alcance)
+		if objetivo != null:
+			_lanzar(i, objetivo, true)
+			disparo = true
+	return disparo
+
+
 func set_activo(activo: bool) -> void:
 	_activo = activo
 
@@ -343,6 +360,8 @@ func _recalcular_estadisticas() -> void:
 		_ranuras_potenciadas[i] = PackedInt32Array()
 	var bidireccional: bool = EstadoPartida.hay_reliquia(
 			ReliquiaData.Efecto.MODIFICADORES_BIDIRECCIONALES)
+	# Sinergias Elementales: piezas por elemento en el anillo actual.
+	var conteos_sinergia: Dictionary = SinergiaManager.contar(_ranuras)
 
 	for i: int in cantidad_ranuras:
 		var runa: RunaInstancia = _ranuras[i]
@@ -353,6 +372,7 @@ func _recalcular_estadisticas() -> void:
 		# obtener_cooldown_actual); después se suman los modificadores.
 		var stats: EstadisticasHechizo = runa.crear_estadisticas()
 		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.data.elemento), 0.0))
+		SinergiaManager.aplicar_a_stats(stats, conteos_sinergia)
 		if estadisticas_nucleo != null: # Poder Arcano y Celeridad del Núcleo.
 			stats.multiplicador_global_danio = estadisticas_nucleo.get_multiplicador_danio()
 			stats.multiplicador_global_cooldown = estadisticas_nucleo.get_multiplicador_cooldown()

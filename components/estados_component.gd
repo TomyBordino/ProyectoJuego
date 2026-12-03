@@ -31,11 +31,19 @@ var _quemadura_fuente: Array[RunaInstancia] = [] ## null = sin dueño (contagio)
 var _tick_restante: float = 0.0
 var _danio_acumulado: float = 0.0
 var _escarcha_restante: float = 0.0
+var _petrificado_restante: float = 0.0
+var _inmunidad_petrificacion: float = 0.0
+
+@export_group("Petrificación (Sinergia Hielo 4)")
+@export var duracion_petrificacion: float = 1.5
+## Tras petrificarse no puede volver a hacerlo durante este tiempo.
+@export var inmunidad_petrificacion: float = 4.0
 
 
 func _physics_process(delta: float) -> void:
 	_actualizar_escarcha(delta)
 	_actualizar_quemadura(delta)
+	_actualizar_petrificacion(delta)
 
 
 ## Aplica el efecto del elemento del golpe. Devuelve true si el golpe
@@ -45,8 +53,13 @@ func aplicar_impacto(danio: Danio) -> bool:
 		return false
 	match danio.elemento:
 		RunaData.Elemento.FUEGO:
-			agregar_quemadura(danio.cantidad * porcentaje_quemadura, danio.fuente)
+			# Sinergia Fuego 2: la quemadura hace +50%.
+			var bonus_fuego: float = 1.5 if SinergiaManager.activa(RunaData.Elemento.FUEGO, 2) else 1.0
+			agregar_quemadura(danio.cantidad * porcentaje_quemadura * bonus_fuego, danio.fuente)
 		RunaData.Elemento.HIELO:
+			# Sinergia Hielo 4: Hielo sobre un enemigo YA congelado lo petrifica.
+			if esta_congelado() and SinergiaManager.activa(RunaData.Elemento.HIELO, 4):
+				petrificar()
 			aplicar_escarcha()
 		RunaData.Elemento.RAYO:
 			if esta_congelado():
@@ -61,9 +74,35 @@ func aplicar_impacto(danio: Danio) -> bool:
 
 
 ## Escarcha sin daño (Nova Glacial). Renueva la duración.
+## Sinergia Hielo 2: dura +50%.
 func aplicar_escarcha() -> void:
-	_escarcha_restante = duracion_escarcha
+	var bonus: float = 1.5 if SinergiaManager.activa(RunaData.Elemento.HIELO, 2) else 1.0
+	_escarcha_restante = maxf(_escarcha_restante, duracion_escarcha * bonus)
 	estados_cambiados.emit()
+
+
+## Inmóvil (y sin atacar) durante `duracion_petrificacion`.
+func petrificar() -> bool:
+	if _inmunidad_petrificacion > 0.0 or esta_petrificado():
+		return false
+	_petrificado_restante = duracion_petrificacion
+	_inmunidad_petrificacion = duracion_petrificacion + inmunidad_petrificacion
+	estados_cambiados.emit()
+	return true
+
+
+func esta_petrificado() -> bool:
+	return _petrificado_restante > 0.0
+
+
+func _actualizar_petrificacion(delta: float) -> void:
+	_inmunidad_petrificacion = maxf(_inmunidad_petrificacion - delta, 0.0)
+	if _petrificado_restante <= 0.0:
+		return
+	_petrificado_restante -= delta
+	if _petrificado_restante <= 0.0:
+		_petrificado_restante = 0.0
+		estados_cambiados.emit()
 
 
 func esta_congelado() -> bool:
@@ -76,6 +115,8 @@ func tiene_estado_alterado() -> bool:
 
 
 func get_multiplicador_velocidad() -> float:
+	if esta_petrificado():
+		return 0.0
 	return 1.0 - reduccion_velocidad if esta_congelado() else 1.0
 
 

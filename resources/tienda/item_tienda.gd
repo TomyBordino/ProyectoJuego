@@ -91,20 +91,6 @@ static func color_rareza(p_rareza: Rareza) -> Color:
 	return Color(0.75, 0.75, 0.8)
 
 
-## Tirada de rareza. `suerte` (0.0+) mueve probabilidad de Común a Rara/Épica:
-## base 70/25/5; con suerte 1.0 queda 35/40/25 aprox.
-static func tirar_rareza(suerte: float) -> Rareza:
-	var peso_epica: float = 5.0 + 20.0 * suerte
-	var peso_rara: float = 25.0 + 15.0 * suerte
-	var peso_comun: float = maxf(70.0 - 35.0 * suerte, 10.0)
-	var tirada: float = randf() * (peso_comun + peso_rara + peso_epica)
-	if tirada < peso_epica:
-		return Rareza.EPICA
-	if tirada < peso_epica + peso_rara:
-		return Rareza.RARA
-	return Rareza.COMUN
-
-
 # --- Datos para la tarjeta -------------------------------------------------
 
 func get_costo() -> int:

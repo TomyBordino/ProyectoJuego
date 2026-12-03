@@ -17,6 +17,7 @@ const COLOR_ESCARCHA: Color = Color(0.5, 0.75, 1.0)
 const COLOR_QUEMADURA: Color = Color(1.0, 0.5, 0.1)
 const COLOR_ESCUDO: Color = Color(0.85, 0.95, 1.0)
 const COLOR_SOBRECARGA: Color = Color(0.6, 0.95, 1.0)
+const COLOR_PIEDRA: Color = Color(0.55, 0.55, 0.6)
 const ESCENA_NUMERO: PackedScene = preload("res://scenes/efectos/damage_number.tscn")
 const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_muerte.tscn")
 
@@ -34,6 +35,12 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 
 ## Hit-stop si una Sobrecarga alcanza al menos a tantos enemigos.
 @export var enemigos_reaccion_masiva: int = 3
+
+@export_group("Sinergia Fuego 4")
+## Explosión al morir con Quemadura: radio y daño (fracción de su vida
+## máxima + 2 s de su quemadura acumulada).
+@export var radio_explosion_fuego: float = 85.0
+@export var fraccion_vida_explosion: float = 0.2
 
 @export_group("Reliquias")
 ## Brasa Eterna: radio en que se contagia la Quemadura al morir.
@@ -289,6 +296,7 @@ func _die(killed_by_player: bool) -> void:
 		return
 	_dying = true
 	_emitir_particulas_muerte()
+	_explotar_si_quemado(killed_by_player)
 	_contagiar_quemadura()
 	died.emit(self, killed_by_player)
 	queue_free()
@@ -314,6 +322,29 @@ func _mostrar_numero(cantidad: int, tipo: DamageNumber.Tipo) -> void:
 	Efectos.agregar(self, numero)
 
 
+## Sinergia Fuego 4: al morir quemándose, explota con daño de Fuego (que
+## a su vez quema a los vecinos y puede encadenar más explosiones).
+func _explotar_si_quemado(killed_by_player: bool) -> void:
+	if not killed_by_player or _estados.get_stacks_quemadura() == 0 \
+			or not SinergiaManager.activa(RunaData.Elemento.FUEGO, 4):
+		return
+	var cantidad: int = maxi(roundi(_health.max_health * fraccion_vida_explosion
+			+ _estados.get_dps_quemadura() * 2.0), 1)
+	var efecto := EfectoExplosion.new()
+	efecto.configurar(global_position, radio_explosion_fuego, COLOR_QUEMADURA, 0.3)
+	Efectos.agregar(self, efecto)
+	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemigo := nodo as Enemy
+		if enemigo == null or enemigo == self or enemigo.is_dying():
+			continue
+		if global_position.distance_to(enemigo.global_position) \
+				<= radio_explosion_fuego + enemigo.data.radio:
+			var hacia: Vector2 = global_position.direction_to(enemigo.global_position)
+			# Diferido: estamos dentro de la muerte de este enemigo.
+			enemigo.recibir_danio.call_deferred(Danio.crear(cantidad, RunaData.Elemento.FUEGO,
+					hacia, 150.0))
+
+
 ## Reliquia Brasa Eterna: al morir en llamas, contagia su Quemadura total.
 func _contagiar_quemadura() -> void:
 	var dps: float = _estados.get_dps_quemadura()
@@ -336,6 +367,8 @@ func _draw() -> void:
 	var color_cuerpo: Color = data.color
 	if _estados.esta_congelado():
 		color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
+	if _estados.esta_petrificado():
+		color_cuerpo = color_cuerpo.lerp(COLOR_PIEDRA, 0.8)
 	draw_circle(Vector2.ZERO, data.radio, color_cuerpo)
 
 	var stacks: int = _estados.get_stacks_quemadura()

@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scenes/main/camara_principal.gd" id="15_camara"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/jefes/jefe_base.tscn" id="16_jefe"]
 [ext_resource type="PackedScene" path="res://scenes/ui/reliquias/selector_reliquias.tscn" id="17_reliquias"]
+[ext_resource type="Script" path="res://scenes/sinergias/sinergia_manager.gd" id="18_sinergias"]
+[ext_resource type="Script" path="res://scenes/ui/sinergias/panel_sinergias.gd" id="19_panel_sinergias"]
 [ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="9_basico"]
 [ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="10_enjambre"]
 [ext_resource type="Resource" path="res://resources/enemigos/escudado.tres" id="11_escudado"]
@@ -73,3 +75,12 @@ escena_jefe = ExtResource("16_jefe")
 [node name="TiendaUI" parent="." instance=ExtResource("7_tienda")]
 
 [node name="SelectorReliquias" parent="." instance=ExtResource("17_reliquias")]
+
+[node name="SinergiaManager" type="Node" parent="." node_paths=PackedStringArray("gestor")]
+process_mode = 1
+script = ExtResource("18_sinergias")
+gestor = NodePath("../Core/GestorDeRunas")
+
+[node name="PanelSinergias" type="CanvasLayer" parent="." node_paths=PackedStringArray("manager")]
+script = ExtResource("19_panel_sinergias")
+manager = NodePath("../SinergiaManager")
