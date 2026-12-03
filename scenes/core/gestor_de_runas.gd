@@ -68,6 +68,18 @@ var objetivo_prioritario: Enemy = null:
 var _velocidad_recarga: float = 1.0
 var _aceleracion_restante: float = 0.0
 
+## Estadísticas globales del Núcleo (Poder Arcano, Celeridad...). Las
+## asigna Core; null = sin bonus.
+var estadisticas_nucleo: NucleoStats = null:
+	set(valor):
+		if estadisticas_nucleo != null and estadisticas_nucleo.cambiadas.is_connected(_recalcular_estadisticas):
+			estadisticas_nucleo.cambiadas.disconnect(_recalcular_estadisticas)
+		estadisticas_nucleo = valor
+		if valor != null:
+			valor.cambiadas.connect(_recalcular_estadisticas)
+		if is_node_ready():
+			_recalcular_estadisticas()
+
 ## Bonus de daño por elemento del Núcleo elegido {RunaData.Elemento: 0.2}.
 var _bonus_por_elemento: Dictionary = {}
 
@@ -123,6 +135,23 @@ func reconfigurar(cantidad: int, runas: Array[RunaData]) -> void:
 	_cooldowns_restantes.fill(0.0)
 	for i: int in mini(runas.size(), cantidad_ranuras):
 		_ranuras[i] = RunaInstancia.crear(runas[i]) if runas[i] != null else null
+	_recalcular_estadisticas()
+
+
+## Cambia la cantidad de ranuras CONSERVANDO las runas (desbloquear una
+## ranura en la tienda). Si se achica, las runas sobrantes se pierden.
+func set_cantidad_ranuras(cantidad: int) -> void:
+	cantidad = clampi(cantidad, 1, 12)
+	if cantidad == cantidad_ranuras:
+		return
+	cantidad_ranuras = cantidad
+	_ranuras.resize(cantidad)
+	_estadisticas.resize(cantidad)
+	_ranuras_potenciadas.resize(cantidad)
+	var anterior: int = _cooldowns_restantes.size()
+	_cooldowns_restantes.resize(cantidad)
+	for i: int in range(anterior, cantidad):
+		_cooldowns_restantes[i] = 0.0
 	_recalcular_estadisticas()
 
 
@@ -324,6 +353,9 @@ func _recalcular_estadisticas() -> void:
 		# obtener_cooldown_actual); después se suman los modificadores.
 		var stats: EstadisticasHechizo = runa.crear_estadisticas()
 		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.data.elemento), 0.0))
+		if estadisticas_nucleo != null: # Poder Arcano y Celeridad del Núcleo.
+			stats.multiplicador_global_danio = estadisticas_nucleo.get_multiplicador_danio()
+			stats.multiplicador_global_cooldown = estadisticas_nucleo.get_multiplicador_cooldown()
 		var aplicados: Dictionary = {} # Evita aplicar 2 veces el mismo modificador.
 		# Hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
 		_aplicar_cadena(i, stats, 1, aplicados)

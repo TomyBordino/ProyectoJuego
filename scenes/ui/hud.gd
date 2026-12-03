@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Interfaz pasiva: solo expone métodos para mostrar datos. No conoce al
 ## Núcleo ni a los enemigos; Main conecta las señales.
 
+var _texto_vida: String = ""
+var _texto_escudo: String = ""
+
 @onready var _health_bar: ProgressBar = $TopLeft/HealthBar
 @onready var _health_label: Label = $TopLeft/HealthLabel
 @onready var _oleada_label: Label = $TopLeft/OleadaLabel
@@ -30,7 +33,14 @@ func _ready() -> void:
 func update_health(current: int, maximum: int) -> void:
 	_health_bar.max_value = maximum
 	_health_bar.value = current
-	_health_label.text = "Núcleo: %d / %d" % [current, maximum]
+	_texto_vida = "Núcleo: %d / %d" % [current, maximum]
+	_health_label.text = _texto_vida + _texto_escudo
+
+
+## Escudo del Núcleo: se agrega al texto de vida ("+20 escudo").
+func update_escudo(actual: int, maximo: int) -> void:
+	_texto_escudo = "" if maximo <= 0 else "  ·  Escudo %d/%d" % [actual, maximo]
+	_health_label.text = _texto_vida + _texto_escudo
 
 
 func update_kills(kills: int) -> void:

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GlifoMejoraData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/glifo_mejora_data.gd" id="1_glifo"]
+
+[resource]
+script = ExtResource("1_glifo")
+id = "bifurcacion"
+nombre = "Glifo de Bifurcación"
+descripcion = "+1 proyectil (o rayo/onda extra)."
+color = Color(0.5, 0.85, 1, 1)
+costo = 70
+bonus_proyectiles = 1

@@ -2,7 +2,15 @@ class_name TiendaUI
 extends CanvasLayer
 ## Tienda entre oleadas.
 ##
-## - 3 ofertas aleatorias del catálogo `runas_disponibles` (plantillas).
+## - 4 ofertas (ItemTienda) que mezclan RUNAS, MEJORAS del Núcleo (con
+##   rareza Común/Rara/Épica según la Suerte), GLIFOS de habilidad y, si
+##   tenés menos de 8 ranuras, a veces una RANURA adicional.
+## - Candado por tarjeta: las bloqueadas conservan su ítem al hacer reroll y
+##   en la tienda de la próxima oleada (comprarla la desbloquea).
+## - Glifos: al comprarlo se entra en `seleccionando_objetivo_glifo`; las
+##   runas ACTIVAS equipadas que pueden recibirlo se resaltan y al hacer
+##   clic en una se graba sobre esa RunaInstancia (recién ahí se cobra).
+##   Clic derecho, Esc o "Cancelar" en la tarjeta cancelan sin costo.
 ## - Reroll con costo creciente (se reinicia en cada visita).
 ## - Barra del anillo + reserva: clic en una runa para seleccionarla y clic
 ##   en otra ranura para moverla/intercambiarla. "Vender" devuelve Esencia.
@@ -19,6 +27,7 @@ extends CanvasLayer
 ## GestorDeRunas, que recibe en configurar().
 
 signal siguiente_oleada_presionada
+signal glifo_aplicado(glifo: GlifoMejoraData, runa: RunaInstancia)
 
 enum Origen { NINGUNO, ANILLO, RESERVA }
 
@@ -27,7 +36,18 @@ const ESCENA_TARJETA: PackedScene = preload("res://scenes/ui/tienda/tarjeta_runa
 const SIN_UBICACION: Vector2i = Vector2i(-1, -1)
 
 @export var runas_disponibles: Array[RunaData] = []
-@export var cantidad_ofertas: int = 3
+@export var mejoras_disponibles: Array[MejoraNucleoData] = []
+@export var glifos_disponibles: Array[GlifoMejoraData] = []
+@export var cantidad_ofertas: int = 4
+
+@export_group("Mezcla de ofertas")
+## Pesos relativos de cada tipo al generar una tarjeta.
+@export var peso_runa: float = 55.0
+@export var peso_mejora: float = 25.0
+@export var peso_glifo: float = 20.0
+## Probabilidad (por visita/reroll) de que UNA tarjeta sea una ranura extra.
+@export_range(0.0, 1.0, 0.05) var probabilidad_ranura: float = 0.2
+@export_group("")
 ## Barato al principio y +2 por uso: micro-decisiones de riesgo/recompensa.
 ## Se reinicia en cada visita a la tienda.
 @export var costo_reroll_inicial: int = 2
@@ -40,10 +60,17 @@ const SIN_UBICACION: Vector2i = Vector2i(-1, -1)
 ## mejora permanente "Favor del Mercader".
 var probabilidad_oferta: float = 0.0
 
+## true mientras se espera que el jugador elija una runa para el glifo.
+var seleccionando_objetivo_glifo: bool = false
+
 var _estado: EstadoPartida
 var _gestor_runas: GestorDeRunas
-var _ofertas: Array[RunaData] = [] ## null = ya comprada.
+var _stats_nucleo: NucleoStats
+var _ofertas: Array[ItemTienda] = [] ## null = ya comprada.
 var _en_oferta: Array[bool] = []
+var _bloqueadas: Array[bool] = []
+## Tarjeta del glifo que se está aplicando (-1 = ninguna).
+var _indice_glifo: int = -1
 var _costo_reroll: int = 0
 var _sel_origen: Origen = Origen.NINGUNO
 var _sel_indice: int = -1
@@ -78,10 +105,24 @@ func _ready() -> void:
 	add_child(_sonido_fusion)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not seleccionando_objetivo_glifo:
+		return
+	var clic_derecho := event as InputEventMouseButton
+	if event.is_action_pressed(&"ui_cancel") \
+			or (clic_derecho != null and clic_derecho.pressed
+				and clic_derecho.button_index == MOUSE_BUTTON_RIGHT):
+		_cancelar_glifo()
+		get_viewport().set_input_as_handled()
+
+
 ## Llamar una vez desde Main antes de abrir la tienda.
-func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas) -> void:
+func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas,
+		stats_nucleo: NucleoStats) -> void:
 	_estado = estado
 	_gestor_runas = gestor_runas
+	_stats_nucleo = stats_nucleo
+	_stats_nucleo.cambiadas.connect(_refrescar)
 	_estado.esencia_cambiada.connect(func(_esencia: int) -> void: _refrescar())
 	_gestor_runas.runa_fusionada.connect(_on_runa_fusionada.bind(Origen.ANILLO))
 	_estado.runa_fusionada.connect(_on_runa_fusionada.bind(Origen.RESERVA))
@@ -90,7 +131,13 @@ func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas) -> void:
 		var tarjeta := ESCENA_TARJETA.instantiate() as TarjetaRuna
 		_contenedor_tarjetas.add_child(tarjeta)
 		tarjeta.comprar_presionado.connect(_on_comprar_presionado.bind(i))
+		tarjeta.bloqueo_cambiado.connect(_on_bloqueo_cambiado.bind(i))
 		_tarjetas.append(tarjeta)
+	_ofertas.resize(cantidad_ofertas)
+	_en_oferta.resize(cantidad_ofertas)
+	_bloqueadas.resize(cantidad_ofertas)
+	_en_oferta.fill(false)
+	_bloqueadas.fill(false)
 
 	_ranuras_anillo = _crear_ranuras(_contenedor_anillo, _gestor_runas.cantidad_ranuras, Origen.ANILLO)
 	_ranuras_reserva = _crear_ranuras(_contenedor_reserva, _estado.tamanio_reserva, Origen.RESERVA)
@@ -108,6 +155,7 @@ func abrir(oleada_superada: int) -> void:
 
 
 func cerrar() -> void:
+	_cancelar_glifo()
 	_deseleccionar()
 	hide()
 
@@ -119,53 +167,189 @@ func get_precio_venta(runa: RunaInstancia) -> int:
 
 # --- Ofertas ---------------------------------------------------------------
 
+## Regenera las tarjetas NO bloqueadas (las bloqueadas conservan su ítem).
 func _generar_ofertas() -> void:
-	_ofertas.clear()
-	_en_oferta.clear()
-	if runas_disponibles.is_empty():
-		push_warning("TiendaUI: 'runas_disponibles' está vacío.")
-		return
-	var bolsa: Array = []
+	var hay_ranura: bool = false
+	var ids_en_venta: Array[String] = []
 	for i: int in cantidad_ofertas:
-		if bolsa.is_empty(): # Sin repetidos mientras el catálogo alcance.
-			bolsa = runas_disponibles.duplicate()
-			bolsa.shuffle()
-		_ofertas.append(bolsa.pop_back() as RunaData)
-		_en_oferta.append(randf() < probabilidad_oferta)
+		if _esta_conservada(i):
+			if _ofertas[i].tipo == ItemTienda.TipoItemTienda.DESBLOQUEAR_RANURA:
+				hay_ranura = true
+			elif _ofertas[i].tipo == ItemTienda.TipoItemTienda.RUNA:
+				ids_en_venta.append(_ofertas[i].runa.get_id())
+
+	# A lo sumo una ranura por tienda, en una tarjeta libre al azar.
+	var indice_ranura: int = -1
+	if not hay_ranura and _stats_nucleo.puede_desbloquear_ranura() \
+			and randf() < probabilidad_ranura:
+		var libres: Array[int] = []
+		for i: int in cantidad_ofertas:
+			if not _esta_conservada(i):
+				libres.append(i)
+		if not libres.is_empty():
+			indice_ranura = libres.pick_random()
+
+	for i: int in cantidad_ofertas:
+		if _esta_conservada(i):
+			continue
+		_bloqueadas[i] = false
+		if i == indice_ranura:
+			_ofertas[i] = ItemTienda.de_ranura(_stats_nucleo.ranuras_desbloqueadas)
+		else:
+			_ofertas[i] = _generar_item(ids_en_venta)
+		_en_oferta[i] = randf() < probabilidad_oferta
+
+
+## Una tarjeta se conserva si está bloqueada y todavía tiene ítem.
+func _esta_conservada(indice: int) -> bool:
+	return _bloqueadas[indice] and _ofertas[indice] != null
+
+
+## Tipo al azar según los pesos; si su catálogo está vacío, cae en runa.
+func _generar_item(ids_en_venta: Array[String]) -> ItemTienda:
+	var total: float = peso_runa + peso_mejora + peso_glifo
+	var tirada: float = randf() * total
+	if tirada >= peso_runa and tirada < peso_runa + peso_mejora \
+			and not mejoras_disponibles.is_empty():
+		return ItemTienda.de_mejora(mejoras_disponibles.pick_random(),
+				ItemTienda.tirar_rareza(_stats_nucleo.suerte))
+	if tirada >= peso_runa + peso_mejora and not glifos_disponibles.is_empty():
+		return ItemTienda.de_glifo(glifos_disponibles.pick_random())
+	# Runa sin repetir las que ya están en venta (mientras alcance el catálogo).
+	var candidatas: Array[RunaData] = []
+	candidatas.assign(runas_disponibles.filter(
+			func(r: RunaData) -> bool: return not ids_en_venta.has(r.get_id())))
+	if candidatas.is_empty():
+		candidatas = runas_disponibles
+	if candidatas.is_empty():
+		push_warning("TiendaUI: no hay runas en 'runas_disponibles'.")
+		return ItemTienda.de_mejora(mejoras_disponibles.pick_random(), ItemTienda.Rareza.COMUN)
+	var runa: RunaData = candidatas.pick_random()
+	ids_en_venta.append(runa.get_id())
+	return ItemTienda.de_runa(runa)
 
 
 func get_precio_oferta(indice: int) -> int:
-	var runa: RunaData = _ofertas[indice]
-	if runa == null:
+	var item: ItemTienda = _ofertas[indice]
+	if item == null:
 		return 0
-	return roundi(runa.costo * (1.0 - descuento_oferta)) if _en_oferta[indice] else runa.costo
+	var costo: int = item.get_costo()
+	return roundi(costo * (1.0 - descuento_oferta)) if _en_oferta[indice] else costo
+
+
+func _on_bloqueo_cambiado(bloqueada: bool, indice: int) -> void:
+	_bloqueadas[indice] = bloqueada
 
 
 func _on_comprar_presionado(indice: int) -> void:
-	if indice >= _ofertas.size() or _ofertas[indice] == null:
+	var item: ItemTienda = _ofertas[indice]
+	if item == null:
 		return
-	var plantilla: RunaData = _ofertas[indice]
+	if seleccionando_objetivo_glifo:
+		if indice == _indice_glifo:
+			_cancelar_glifo() # El botón de esa tarjeta dice "Cancelar".
+			_refrescar()
+		return
+	var precio: int = get_precio_oferta(indice)
+	if not _estado.puede_pagar(precio):
+		return
+
+	match item.tipo:
+		ItemTienda.TipoItemTienda.RUNA:
+			_comprar_runa(indice, item.runa, precio)
+		ItemTienda.TipoItemTienda.MEJORA_NUCLEO:
+			_estado.gastar_esencia(precio)
+			_stats_nucleo.aplicar_bono(item.mejora.estadistica, item.mejora.get_valor(item.rareza))
+			_marcar_comprada(indice)
+		ItemTienda.TipoItemTienda.GLIFO_HABILIDAD:
+			_iniciar_glifo(indice) # Se cobra al elegir la runa.
+		ItemTienda.TipoItemTienda.DESBLOQUEAR_RANURA:
+			if _stats_nucleo.puede_desbloquear_ranura():
+				_estado.gastar_esencia(precio)
+				_stats_nucleo.desbloquear_ranura() # Core agranda el anillo.
+				_marcar_comprada(indice)
+	_refrescar()
+
+
+func _comprar_runa(indice: int, plantilla: RunaData, precio: int) -> void:
 	var destino: Vector2i = _buscar_destino_fusion(plantilla)
 	var libre: int = _estado.indice_reserva_libre()
 	if destino == SIN_UBICACION and libre == -1:
 		return # Sin lugar y sin fusión posible.
-	if not _estado.gastar_esencia(get_precio_oferta(indice)):
+	if not _estado.gastar_esencia(precio):
 		return
-	_ofertas[indice] = null
+	_marcar_comprada(indice)
 	if destino != SIN_UBICACION:
 		_fusionar_en(destino, 1) # La copia se absorbe: no ocupa lugar.
 	else:
 		_estado.set_runa_reserva(libre, RunaInstancia.crear(plantilla))
 	_resolver_fusiones()
-	_refrescar()
+
+
+## Una tarjeta comprada queda vacía y se desbloquea.
+func _marcar_comprada(indice: int) -> void:
+	_ofertas[indice] = null
+	_bloqueadas[indice] = false
+	_tarjetas[indice].set_bloqueada(false)
 
 
 func _on_reroll_presionado() -> void:
-	if not _estado.gastar_esencia(_costo_reroll):
+	if seleccionando_objetivo_glifo or not _estado.gastar_esencia(_costo_reroll):
 		return
 	_costo_reroll += incremento_costo_reroll
 	_generar_ofertas()
 	_refrescar()
+
+
+# --- Glifos ------------------------------------------------------------------
+
+func _hay_objetivo_glifo() -> bool:
+	for i: int in _gestor_runas.cantidad_ranuras:
+		if _es_objetivo_glifo(i):
+			return true
+	return false
+
+
+func _es_objetivo_glifo(ranura: int) -> bool:
+	var runa: RunaInstancia = _gestor_runas.get_runa(ranura)
+	return runa != null and runa.puede_recibir_glifo()
+
+
+func _iniciar_glifo(indice: int) -> void:
+	if not _hay_objetivo_glifo():
+		return
+	_deseleccionar()
+	seleccionando_objetivo_glifo = true
+	_indice_glifo = indice
+
+
+func _cancelar_glifo() -> void:
+	seleccionando_objetivo_glifo = false
+	_indice_glifo = -1
+
+
+## Clic en una ranura del anillo durante la selección de glifo.
+func _aplicar_glifo_en(ranura: int) -> void:
+	if not _es_objetivo_glifo(ranura):
+		return
+	var item: ItemTienda = _ofertas[_indice_glifo]
+	var precio: int = get_precio_oferta(_indice_glifo)
+	if item == null or not _estado.gastar_esencia(precio):
+		_cancelar_glifo()
+		return
+	var runa: RunaInstancia = _gestor_runas.get_runa(ranura)
+	runa.agregar_glifo(item.glifo)
+	_gestor_runas.refrescar_estadisticas()
+	_marcar_comprada(_indice_glifo)
+	_cancelar_glifo()
+	glifo_aplicado.emit(item.glifo, runa)
+	_refrescar()
+	if ranura < _ranuras_anillo.size():
+		_ranuras_anillo[ranura].destellar()
+		NivelRunaUI.mostrar_texto_flotante(self, _ranuras_anillo[ranura],
+				"¡%s!" % item.glifo.nombre, item.glifo.color)
+		_sonido_fusion.pitch_scale = 1.5
+		_sonido_fusion.play()
 
 
 # --- Fusión ------------------------------------------------------------------
@@ -210,6 +394,7 @@ func _fusionar_primer_par() -> bool:
 		for b: int in range(a + 1, ubicaciones.size()):
 			var runa_b: RunaInstancia = _obtener_en(ubicaciones[b])
 			if runa_a.puede_fusionarse_con(runa_b):
+				runa_a.heredar_glifos(runa_b)
 				_poner(ubicaciones[b].x as Origen, ubicaciones[b].y, null)
 				_fusionar_en(ubicaciones[a], runa_b.copias)
 				return true
@@ -265,6 +450,15 @@ func _reproducir_destellos() -> void:
 
 # --- Anillo y reserva --------------------------------------------------------
 
+## El anillo puede crecer (Ranura Adicional): rehace sus botones si cambió.
+func _sincronizar_ranuras_anillo() -> void:
+	if _ranuras_anillo.size() == _gestor_runas.cantidad_ranuras:
+		return
+	UIUtil.limpiar(_contenedor_anillo)
+	_ranuras_anillo = _crear_ranuras(_contenedor_anillo, _gestor_runas.cantidad_ranuras,
+			Origen.ANILLO)
+
+
 func _crear_ranuras(contenedor: HBoxContainer, cantidad: int, origen: Origen) -> Array[RanuraUI]:
 	var creadas: Array[RanuraUI] = []
 	for i: int in cantidad:
@@ -276,6 +470,11 @@ func _crear_ranuras(contenedor: HBoxContainer, cantidad: int, origen: Origen) ->
 
 
 func _on_ranura_presionada(origen: Origen, indice: int) -> void:
+	if seleccionando_objetivo_glifo:
+		if origen == Origen.ANILLO:
+			_aplicar_glifo_en(indice)
+		_refrescar() # Restaura el estado visual del botón presionado.
+		return
 	if _sel_origen == Origen.NINGUNO:
 		if _obtener(origen, indice) != null:
 			_sel_origen = origen
@@ -289,6 +488,8 @@ func _on_ranura_presionada(origen: Origen, indice: int) -> void:
 
 
 func _on_vender_presionado() -> void:
+	if seleccionando_objetivo_glifo:
+		return
 	var runa: RunaInstancia = _obtener(_sel_origen, _sel_indice)
 	if runa == null:
 		return
@@ -382,22 +583,11 @@ func _refrescar() -> void:
 	if _estado == null or not visible:
 		return
 
+	_sincronizar_ranuras_anillo()
 	_esencia_label.text = "Esencia: %d" % _estado.esencia
-	var hay_espacio: bool = _estado.indice_reserva_libre() != -1
 
 	for i: int in _tarjetas.size():
-		var plantilla: RunaData = _ofertas[i] if i < _ofertas.size() else null
-		if plantilla == null:
-			_tarjetas[i].mostrar_comprada()
-			continue
-		var precio: int = get_precio_oferta(i)
-		var destino: Vector2i = _buscar_destino_fusion(plantilla)
-		# Nivel al que llegaría tu runa (0 = no hay fusión): decide el badge.
-		var nivel_fusion: int = 0
-		if destino != SIN_UBICACION:
-			nivel_fusion = _obtener_en(destino).nivel + 1
-		_tarjetas[i].mostrar(plantilla, _estado.puede_pagar(precio),
-				hay_espacio or nivel_fusion > 0, precio, _en_oferta[i], nivel_fusion)
+		_refrescar_tarjeta(i)
 
 	var danio_total: float = _estado.get_danio_total()
 	for i: int in _ranuras_anillo.size():
@@ -405,25 +595,74 @@ func _refrescar() -> void:
 		_ranuras_anillo[i].mostrar(runa, _describir_ranura_anillo(i),
 				_esta_seleccionada(Origen.ANILLO, i), _get_danio_a_mostrar(runa),
 				_get_porcentaje_danio(runa, danio_total))
+		var modo: RanuraUI.ModoGlifo = RanuraUI.ModoGlifo.NINGUNO
+		if seleccionando_objetivo_glifo:
+			modo = RanuraUI.ModoGlifo.OBJETIVO_VALIDO if _es_objetivo_glifo(i) \
+					else RanuraUI.ModoGlifo.NO_VALIDO
+		_ranuras_anillo[i].set_modo_glifo(modo)
 	for i: int in _ranuras_reserva.size():
 		var runa: RunaInstancia = _estado.get_runa_reserva(i)
 		_ranuras_reserva[i].mostrar(runa, "", _esta_seleccionada(Origen.RESERVA, i),
 				_get_danio_a_mostrar(runa), _get_porcentaje_danio(runa, danio_total))
+		_ranuras_reserva[i].set_modo_glifo(RanuraUI.ModoGlifo.NO_VALIDO
+				if seleccionando_objetivo_glifo else RanuraUI.ModoGlifo.NINGUNO)
 
 	_boton_reroll.text = "Reroll (%d)" % _costo_reroll
-	_boton_reroll.disabled = not _estado.puede_pagar(_costo_reroll)
+	_boton_reroll.disabled = seleccionando_objetivo_glifo or not _estado.puede_pagar(_costo_reroll)
+	_boton_siguiente.disabled = seleccionando_objetivo_glifo
 
 	var seleccionada: RunaInstancia = _obtener(_sel_origen, _sel_indice)
-	_boton_vender.disabled = seleccionada == null
+	_boton_vender.disabled = seleccionada == null or seleccionando_objetivo_glifo
 	_boton_vender.text = "Vender" if seleccionada == null \
 			else "Vender (+%d)" % get_precio_venta(seleccionada)
 
-	if seleccionada != null:
+	if seleccionando_objetivo_glifo:
+		_info.text = "Elegí una runa ACTIVA del anillo para grabar «%s» (máx. %d glifos por runa). " \
+				% [_ofertas[_indice_glifo].get_nombre(), RunaInstancia.MAX_GLIFOS] \
+				+ "Clic derecho o Esc para cancelar."
+	elif seleccionada != null:
 		_info.text = "«%s» seleccionada: hacé clic en otra ranura para moverla o intercambiarla." \
 				% seleccionada.get_nombre()
 	else:
 		_info.text = "Clic en una runa para seleccionarla. Un MODIFICADOR potencia a la runa " \
-				+ "ACTIVA a su izquierda. Comprar una runa que ya tenés la FUSIONA: " \
-				+ "sube de nivel (Bronce → Plata → Oro)."
+				+ "ACTIVA a su izquierda. Comprar una runa que ya tenés la FUSIONA. " \
+				+ "El candado conserva una oferta.\nNúcleo: " + _stats_nucleo.describir()
 
 	_reproducir_destellos()
+
+
+## Texto, estado del botón y badge de cada tarjeta según su ítem.
+func _refrescar_tarjeta(indice: int) -> void:
+	var tarjeta: TarjetaRuna = _tarjetas[indice]
+	var item: ItemTienda = _ofertas[indice]
+	if item == null:
+		tarjeta.mostrar_comprada()
+		return
+	tarjeta.set_bloqueada(_bloqueadas[indice])
+	var precio: int = get_precio_oferta(indice)
+	var puede_pagar: bool = _estado.puede_pagar(precio)
+	var texto: String = "Comprar (%d)" % precio
+	var habilitado: bool = puede_pagar and not seleccionando_objetivo_glifo
+	var nivel_fusion: int = 0
+
+	match item.tipo:
+		ItemTienda.TipoItemTienda.RUNA:
+			var destino: Vector2i = _buscar_destino_fusion(item.runa)
+			if destino != SIN_UBICACION:
+				nivel_fusion = _obtener_en(destino).nivel + 1
+				texto = "Comprar y fusionar (%d)" % precio
+			elif _estado.indice_reserva_libre() == -1:
+				texto = "Reserva llena"
+				habilitado = false
+		ItemTienda.TipoItemTienda.GLIFO_HABILIDAD:
+			if seleccionando_objetivo_glifo and indice == _indice_glifo:
+				texto = "Cancelar"
+				habilitado = true
+			elif not _hay_objetivo_glifo():
+				texto = "Sin runas válidas"
+				habilitado = false
+		ItemTienda.TipoItemTienda.DESBLOQUEAR_RANURA:
+			if not _stats_nucleo.puede_desbloquear_ranura():
+				texto = "Máximo alcanzado"
+				habilitado = false
+	tarjeta.mostrar(item, precio, texto, habilitado, _en_oferta[indice], nivel_fusion)

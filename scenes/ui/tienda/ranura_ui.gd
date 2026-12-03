@@ -4,18 +4,41 @@ extends Button
 ## tienda. Se crea por código desde TiendaUI. El borde y las estrellas
 ## indican el nivel: Bronce (1), Plata (2), Oro (3).
 ## Abajo, el medidor de daño de la última oleada (texto + barra).
+## Arriba a la izquierda, un rombo por cada glifo grabado.
+## Mientras se elige objetivo para un glifo, la ranura se resalta (válida)
+## o se apaga (no válida).
+
+enum ModoGlifo { NINGUNO, OBJETIVO_VALIDO, NO_VALIDO }
 
 const TAMANIO_TEXTO_DANIO: int = 11
+const COLOR_OBJETIVO_GLIFO: Color = Color(0.35, 1.0, 0.6)
 
 var _runa: RunaInstancia = null
 var _danio: float = -1.0 ## < 0 = no mostrar medidor.
 var _porcentaje: float = 0.0
+var _modo_glifo: ModoGlifo = ModoGlifo.NINGUNO
+var _tiempo: float = 0.0
 
 
 func _init() -> void:
 	toggle_mode = true
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = Vector2(150, 92)
+	set_process(false)
+
+
+## Resaltado mientras TiendaUI espera que elijas una runa para un glifo.
+func set_modo_glifo(modo: ModoGlifo) -> void:
+	_modo_glifo = modo
+	set_process(modo == ModoGlifo.OBJETIVO_VALIDO)
+	modulate = Color(1.0, 1.0, 1.0, 0.35) if modo == ModoGlifo.NO_VALIDO else Color.WHITE
+	_aplicar_estilos()
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_tiempo += delta
+	queue_redraw() # Borde que late sobre los objetivos válidos.
 
 
 ## `danio` < 0 oculta el medidor (ranura vacía o modificador).
@@ -42,6 +65,12 @@ func mostrar(runa: RunaInstancia, detalle: String, seleccionada: bool, danio: fl
 	var evolucion: String = TarjetaRuna.describir_evolucion(runa)
 	if not evolucion.is_empty():
 		tooltip_text += "\n" + evolucion
+	if not runa.glifos.is_empty():
+		var nombres: PackedStringArray = []
+		for glifo: GlifoMejoraData in runa.glifos:
+			nombres.append(glifo.nombre)
+		tooltip_text += "\nGlifos (%d/%d): %s" % [runa.glifos.size(), RunaInstancia.MAX_GLIFOS,
+				", ".join(nombres)]
 	if _danio >= 0.0:
 		tooltip_text += "\nDaño última ronda: %s (%d%%)" % [formatear_miles(roundi(_danio)),
 				roundi(_porcentaje * 100.0)]
@@ -63,6 +92,9 @@ func _aplicar_estilos() -> void:
 		else:
 			estilo = NivelRunaUI.crear_estilo(_runa.nivel, Color(0.10, 0.10, 0.15, 0.95),
 					resaltado)
+		if _modo_glifo == ModoGlifo.OBJETIVO_VALIDO:
+			estilo.border_color = COLOR_OBJETIVO_GLIFO
+			estilo.set_border_width_all(3)
 		add_theme_stylebox_override(estado, estilo)
 
 
@@ -71,6 +103,27 @@ func _draw() -> void:
 		NivelRunaUI.dibujar_estrellas(self, Vector2(size.x - 5.0, 5.0), _runa.nivel, 5.0)
 	if _danio >= 0.0:
 		_dibujar_medidor_danio()
+	if _runa != null:
+		_dibujar_glifos()
+	if _modo_glifo == ModoGlifo.OBJETIVO_VALIDO:
+		var latido: float = 0.5 + 0.5 * sin(_tiempo * 6.0)
+		draw_rect(Rect2(Vector2.ZERO, size).grow(2.0 + latido * 2.0),
+				Color(COLOR_OBJETIVO_GLIFO, 0.35 + 0.4 * latido), false, 2.0)
+
+
+## Un rombo del color de cada glifo grabado (huecos libres en gris).
+func _dibujar_glifos() -> void:
+	if not _runa.es_activa():
+		return
+	for i: int in RunaInstancia.MAX_GLIFOS:
+		var centro := Vector2(10.0 + i * 12.0, 10.0)
+		var puntos: PackedVector2Array = [centro + Vector2(0, -5), centro + Vector2(4, 0),
+				centro + Vector2(0, 5), centro + Vector2(-4, 0)]
+		if i < _runa.glifos.size():
+			draw_colored_polygon(puntos, _runa.glifos[i].color)
+		else:
+			puntos.append(puntos[0])
+			draw_polyline(puntos, Color(1.0, 1.0, 1.0, 0.18), 1.0)
 
 
 ## "Daño ronda: 1.420 (42%)" y una barra fina proporcional al porcentaje.

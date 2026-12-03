@@ -1,12 +1,15 @@
 class_name TarjetaRuna
 extends PanelContainer
-## Tarjeta de una oferta en la tienda. Solo muestra datos y avisa cuando se
-## presiona "Comprar"; las reglas de compra viven en TiendaUI.
-## Las ofertas son plantillas (RunaData) Nivel 1. Si comprarla fusiona con
-## una runa tuya, muestra el badge "FUSIÓN": verde si la sube a Nv.2,
-## dorado si la lleva a Nv.3 (Evolución).
+## Tarjeta de una oferta de la tienda (ItemTienda): runa, mejora del
+## Núcleo, glifo de habilidad o ranura adicional. Solo muestra datos y avisa
+## cuando se presiona "Comprar" o el candado; las reglas viven en TiendaUI.
+##
+## Badge superior izquierdo:
+##   - Runa que fusiona con una tuya: "FUSIÓN → Nv.X" (verde Nv.2, dorado Nv.3).
+##   - Mejora del Núcleo: su rareza (Común / Rara / Épica).
 
 signal comprar_presionado
+signal bloqueo_cambiado(bloqueada: bool)
 
 const COLOR_EVOLUCION: Color = Color(1.0, 0.8, 0.22)
 const COLOR_BADGE_NV2: Color = Color(0.2, 0.75, 0.35)
@@ -16,6 +19,7 @@ var _estrellas: EstrellasNivel
 var _evolucion: Label
 var _badge: PanelContainer
 var _badge_label: Label
+var _candado: BotonCandado
 
 @onready var _nombre: Label = $Margen/Contenido/Nombre
 @onready var _tipo: Label = $Margen/Contenido/Tipo
@@ -28,11 +32,12 @@ func _ready() -> void:
 	_boton_comprar.pressed.connect(comprar_presionado.emit)
 	var contenido: VBoxContainer = $Margen/Contenido
 
-	# Cabecera: [badge FUSIÓN] ............ [estrellas]
+	# Cabecera: [badge] ............ [estrellas] [candado]
 	var cabecera := HBoxContainer.new()
 	contenido.add_child(cabecera)
 	contenido.move_child(cabecera, 0)
 	_badge = PanelContainer.new()
+	_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_badge_label = Label.new()
 	_badge_label.add_theme_font_size_override(&"font_size", 13)
 	_badge_label.add_theme_color_override(&"font_color", Color(0.05, 0.05, 0.08))
@@ -44,6 +49,9 @@ func _ready() -> void:
 	_estrellas = EstrellasNivel.new()
 	_estrellas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cabecera.add_child(_estrellas)
+	_candado = BotonCandado.new()
+	_candado.toggled.connect(bloqueo_cambiado.emit)
+	cabecera.add_child(_candado)
 
 	_evolucion = Label.new()
 	_evolucion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -53,61 +61,82 @@ func _ready() -> void:
 	contenido.move_child(_evolucion, _stats.get_index() + 1)
 
 
-## `nivel_fusion`: nivel al que subiría tu runa al comprar esta (2 o 3);
-## 0 = no fusiona. Si fusiona, se puede comprar aunque no haya lugar.
-func mostrar(runa: RunaData, puede_pagar: bool, hay_espacio: bool, precio: int = -1,
+## `nivel_fusion` (solo runas): nivel al que subiría tu runa (2 o 3), 0 = no.
+## `texto_boton` y `habilitado` los decide TiendaUI (precio, lugar, glifo...).
+func mostrar(item: ItemTienda, precio: int, texto_boton: String, habilitado: bool,
 		en_oferta: bool = false, nivel_fusion: int = 0) -> void:
-	if precio < 0:
-		precio = runa.costo
-	var fusionable: bool = nivel_fusion > 0
-	var instancia: RunaInstancia = RunaInstancia.crear(runa) # Solo para describir Nv.1.
 	modulate = Color.WHITE
-	add_theme_stylebox_override(&"panel", NivelRunaUI.crear_estilo(1,
-			Color(0.10, 0.10, 0.15, 0.95), fusionable))
+	_candado.show()
+	var es_runa: bool = item.tipo == ItemTienda.TipoItemTienda.RUNA
+	var resaltada: bool = nivel_fusion > 0 or item.rareza == ItemTienda.Rareza.EPICA
+	var estilo: StyleBoxFlat = NivelRunaUI.crear_estilo(1, Color(0.10, 0.10, 0.15, 0.95),
+			resaltada)
+	if not es_runa:
+		estilo.border_color = item.get_color()
+	add_theme_stylebox_override(&"panel", estilo)
+
+	_estrellas.visible = es_runa
 	_estrellas.nivel = 1
-	_mostrar_badge(nivel_fusion)
-	_nombre.text = runa.nombre
-	_nombre.add_theme_color_override(&"font_color", runa.get_color())
-	_tipo.text = ("Activa · %s" % runa.get_nombre_elemento()) if runa.es_activa() else "Modificador"
+	_nombre.text = item.get_nombre()
+	_nombre.add_theme_color_override(&"font_color", item.get_color())
+	_tipo.text = item.get_subtitulo()
 	if en_oferta:
 		_tipo.text += "  ·  ¡OFERTA!"
-	_descripcion.text = runa.descripcion
-	_stats.text = describir_stats(instancia)
-	_evolucion.text = describir_evolucion(instancia)
+	_descripcion.text = item.get_descripcion()
+
+	_stats.text = ""
+	_evolucion.text = ""
+	match item.tipo:
+		ItemTienda.TipoItemTienda.RUNA:
+			var instancia: RunaInstancia = RunaInstancia.crear(item.runa) # Para describir Nv.1.
+			_stats.text = describir_stats(instancia)
+			_evolucion.text = describir_evolucion(instancia)
+			if nivel_fusion > 0:
+				_mostrar_badge("FUSIÓN → Nv.%d" % nivel_fusion, COLOR_BADGE_NV3
+						if nivel_fusion >= RunaData.NIVEL_MAXIMO else COLOR_BADGE_NV2)
+			else:
+				_mostrar_badge("", Color.WHITE)
+		ItemTienda.TipoItemTienda.MEJORA_NUCLEO:
+			_mostrar_badge(ItemTienda.nombre_rareza(item.rareza).to_upper(),
+					ItemTienda.color_rareza(item.rareza))
+		_:
+			_mostrar_badge("", Color.WHITE)
+	_stats.visible = not _stats.text.is_empty()
 	_evolucion.visible = not _evolucion.text.is_empty()
 
-	if not hay_espacio:
-		_boton_comprar.text = "Reserva llena"
-	elif fusionable:
-		_boton_comprar.text = "Comprar y fusionar (%d)" % precio
-	else:
-		_boton_comprar.text = ("Comprar (%d, antes %d)" % [precio, runa.costo]) if en_oferta \
-				else "Comprar (%d)" % precio
-	_boton_comprar.disabled = not (puede_pagar and hay_espacio)
+	if en_oferta and habilitado and texto_boton.begins_with("Comprar ("):
+		texto_boton = "Comprar (%d, antes %d)" % [precio, item.get_costo()]
+	_boton_comprar.text = texto_boton
+	_boton_comprar.disabled = not habilitado
 
 
 func mostrar_comprada() -> void:
 	modulate = Color(1.0, 1.0, 1.0, 0.35)
 	_badge.hide()
+	_candado.hide()
 	_boton_comprar.text = "Comprada"
 	_boton_comprar.disabled = true
 
 
-## Texto de la evolución: lo que desbloquea en Nv.3, o lo que ya tiene.
-## Badge verde (-> Nv.2) o dorado (-> Nv.3). Oculto si no fusiona.
-func _mostrar_badge(nivel_fusion: int) -> void:
-	_badge.visible = nivel_fusion > 0
+func set_bloqueada(bloqueada: bool) -> void:
+	_candado.set_pressed_no_signal(bloqueada)
+	_candado.queue_redraw()
+
+
+## Texto vacío = sin badge.
+func _mostrar_badge(texto: String, color: Color) -> void:
+	_badge.visible = not texto.is_empty()
 	if not _badge.visible:
 		return
 	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = COLOR_BADGE_NV3 if nivel_fusion >= RunaData.NIVEL_MAXIMO else COLOR_BADGE_NV2
+	estilo.bg_color = color
 	estilo.set_corner_radius_all(4)
 	estilo.content_margin_left = 6.0
 	estilo.content_margin_right = 6.0
 	estilo.content_margin_top = 1.0
 	estilo.content_margin_bottom = 1.0
 	_badge.add_theme_stylebox_override(&"panel", estilo)
-	_badge_label.text = "FUSIÓN → Nv.%d" % nivel_fusion
+	_badge_label.text = texto
 
 
 static func describir_evolucion(instancia: RunaInstancia) -> String:

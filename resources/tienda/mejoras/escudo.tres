@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MejoraNucleoData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/mejora_nucleo_data.gd" id="1_mejora"]
+
+[resource]
+script = ExtResource("1_mejora")
+id = "escudo"
+nombre = "Égida Rúnica"
+estadistica = 2
+valor_base = 15.0
+costo_base = 35

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MejoraNucleoData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/mejora_nucleo_data.gd" id="1_mejora"]
+
+[resource]
+script = ExtResource("1_mejora")
+id = "armadura"
+nombre = "Placas de Obsidiana"
+estadistica = 3
+valor_base = 1.0
+costo_base = 35

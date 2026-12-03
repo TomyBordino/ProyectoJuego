@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GlifoMejoraData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/glifo_mejora_data.gd" id="1_glifo"]
+
+[resource]
+script = ExtResource("1_glifo")
+id = "ojo_critico"
+nombre = "Glifo del Ojo Crítico"
+descripcion = "+15% de probabilidad de crítico y +20% de alcance."
+color = Color(1, 0.5, 0.9, 1)
+costo = 50
+bonus_probabilidad_critico = 0.15
+bonus_alcance_porcentaje = 0.2

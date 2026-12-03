@@ -45,6 +45,7 @@ func _ready() -> void:
 	_camara.global_position = centro
 
 	_core.health_changed.connect(_hud.update_health)
+	_core.escudo_cambiado.connect(_hud.update_escudo)
 	_core.destroyed.connect(_on_core_destroyed)
 	_core.danado.connect(_on_core_danado)
 	_core.runas.proyectil_creado.connect(_on_projectile_spawned)
@@ -60,7 +61,7 @@ func _ready() -> void:
 
 	_aplicar_meta_progresion() # Antes de configurar la tienda: define las ranuras.
 
-	_tienda.configurar(_estado, _core.runas)
+	_tienda.configurar(_estado, _core.runas, _core.estadisticas)
 	_tienda.siguiente_oleada_presionada.connect(_on_siguiente_oleada_presionada)
 	_selector_reliquias.reliquia_elegida.connect(_on_reliquia_elegida)
 	_estado.reliquias_cambiadas.connect(_on_reliquias_cambiadas)
@@ -164,6 +165,7 @@ func _on_reliquias_cambiadas() -> void:
 func _on_siguiente_oleada_presionada() -> void:
 	_tienda.cerrar()
 	_core.set_controles_activos(true)
+	_core.recargar_escudo()
 	_oleadas.iniciar_siguiente_oleada()
 
 

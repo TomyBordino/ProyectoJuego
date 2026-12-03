@@ -31,6 +31,10 @@ var bonus_danio_vs_afectados: float = 0.0
 
 ## -20% + -20% = x0.6. Nunca baja de x0.2.
 var multiplicador_cooldown: float = 1.0
+## Estadísticas globales del Núcleo (Poder Arcano / Celeridad). Se
+## MULTIPLICAN sobre el resultado anterior, no se suman a los modificadores.
+var multiplicador_global_danio: float = 1.0
+var multiplicador_global_cooldown: float = 1.0
 var probabilidad_eco: float = 0.0
 var costo_vida_por_disparo: int = 0
 
@@ -38,7 +42,7 @@ var modificadores_aplicados: Array[RunaData] = []
 
 
 func get_danio() -> int:
-	return maxi(roundi(danio_base * multiplicador_danio), 1)
+	return maxi(roundi(danio_base * multiplicador_danio * multiplicador_global_danio), 1)
 
 
 func tiene_evolucion(valor: RunaData.Evolucion) -> bool:
@@ -46,7 +50,7 @@ func tiene_evolucion(valor: RunaData.Evolucion) -> bool:
 
 
 func get_cooldown() -> float:
-	return maxf(cooldown * maxf(multiplicador_cooldown, 0.2), 0.05)
+	return maxf(cooldown * maxf(multiplicador_cooldown, 0.2) * multiplicador_global_cooldown, 0.05)
 
 
 ## Construye el Danio de un impacto concreto: resuelve crítico y bonus

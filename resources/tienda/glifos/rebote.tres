@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GlifoMejoraData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/glifo_mejora_data.gd" id="1_glifo"]
+
+[resource]
+script = ExtResource("1_glifo")
+id = "rebote"
+nombre = "Glifo de Rebote"
+descripcion = "+2 rebotes / saltos."
+color = Color(1, 0.9, 0.4, 1)
+costo = 55
+bonus_rebotes = 2

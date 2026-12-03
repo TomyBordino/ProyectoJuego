@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GlifoMejoraData" format=3]
+
+[ext_resource type="Script" path="res://resources/tienda/glifo_mejora_data.gd" id="1_glifo"]
+
+[resource]
+script = ExtResource("1_glifo")
+id = "perforante"
+nombre = "Glifo Perforante"
+descripcion = "Atraviesa 2 enemigos más."
+color = Color(0.8, 0.8, 1, 1)
+costo = 45
+bonus_perforacion = 2

@@ -14,11 +14,17 @@ extends RefCounted
 
 ## Emitida por la propia instancia al absorber una copia.
 signal nivel_subido(nuevo_nivel: int)
+signal glifos_cambiados
+
+## Glifos de habilidad que admite cada runa ACTIVA.
+const MAX_GLIFOS: int = 2
 
 var data: RunaData
 var nivel: int = 1
 ## Copias de Nivel 1 que la forman (precio de venta y nivel resultante).
 var copias: int = 1
+## Glifos grabados sobre ESTA runa (se conservan al subir de nivel).
+var glifos: Array[GlifoMejoraData] = []
 
 
 static func crear(p_data: RunaData, p_nivel: int = 1) -> RunaInstancia:
@@ -64,6 +70,30 @@ func absorber(cantidad_copias: int = 1) -> bool:
 	if nivel != anterior:
 		nivel_subido.emit(nivel)
 	return nivel != anterior
+
+
+# --- Glifos ------------------------------------------------------------------
+
+func puede_recibir_glifo() -> bool:
+	return es_activa() and glifos.size() < MAX_GLIFOS
+
+
+func agregar_glifo(glifo: GlifoMejoraData) -> bool:
+	if glifo == null or not puede_recibir_glifo():
+		return false
+	glifos.append(glifo)
+	glifos_cambiados.emit()
+	return true
+
+
+## Al fusionar dos instancias, la que queda hereda los glifos de la otra
+## (hasta el máximo; los sobrantes se pierden).
+func heredar_glifos(otra: RunaInstancia) -> void:
+	for glifo: GlifoMejoraData in otra.glifos:
+		if glifos.size() >= MAX_GLIFOS:
+			break
+		glifos.append(glifo)
+	glifos_cambiados.emit()
 
 
 ## Nivel 3 con una evolución asignada (solo ACTIVAS).
@@ -120,6 +150,8 @@ func crear_estadisticas() -> EstadisticasHechizo:
 				stats.perforacion = 999
 			RunaData.Evolucion.ONDA_DOBLE:
 				stats.cantidad_proyectiles += 1
+	for glifo: GlifoMejoraData in glifos:
+		glifo.aplicar(stats)
 	return stats
 
 
