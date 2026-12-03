@@ -3,7 +3,9 @@ class_name RunaData
 extends Resource
 ## Runa equipable en el anillo del Núcleo. Hay dos tipos:
 ##
-## - ACTIVA: lanza un hechizo cada `cooldown` segundos.
+## - ACTIVA: lanza un hechizo cada `cooldown` segundos. La FORMA del hechizo
+##   la define `escena_proyectil` (proyectil, rayo encadenado, onda, orbe...):
+##   cualquier escena cuyo nodo raíz implemente `preparar(ContextoHechizo)`.
 ## - MODIFICADOR: no dispara; potencia a la runa ACTIVA que tiene a su
 ##   izquierda en el anillo (la ranura anterior, sentido antihorario).
 ##
@@ -16,11 +18,14 @@ enum Elemento { FUEGO, HIELO, RAYO, ARCANO }
 
 const _PROPIEDADES_ACTIVA: Array = [
 	"elemento", "cooldown", "danio_base", "cantidad_proyectiles", "rebotes",
-	"velocidad_proyectil", "angulo_entre_proyectiles", "escena_proyectil",
-	"probabilidad_critico", "multiplicador_critico",
+	"perforacion", "velocidad_proyectil", "angulo_entre_proyectiles", "alcance",
+	"empuje", "escena_proyectil", "probabilidad_critico", "multiplicador_critico",
+	"bonus_critico_vs_afectados",
 ]
 const _PROPIEDADES_MODIFICADOR: Array = [
 	"bonus_proyectiles", "bonus_danio_porcentaje", "bonus_rebotes",
+	"bonus_cooldown_porcentaje", "bonus_danio_vs_afectados", "probabilidad_eco",
+	"costo_vida_por_disparo",
 ]
 
 @export var tipo: TipoRuna = TipoRuna.ACTIVA:
@@ -40,20 +45,35 @@ const _PROPIEDADES_MODIFICADOR: Array = [
 @export_range(0.05, 30.0, 0.05, "suffix:s") var cooldown: float = 1.0
 @export var danio_base: int = 10
 @export_range(1, 32) var cantidad_proyectiles: int = 1
-## Cuántas veces salta a otro enemigo cercano tras impactar.
+## Proyectil: saltos a otro enemigo tras impactar. Rayo: saltos de la cadena.
 @export_range(0, 32) var rebotes: int = 0
+## Enemigos que atraviesa antes de rebotar o desaparecer.
+@export_range(0, 32) var perforacion: int = 0
 @export var velocidad_proyectil: float = 450.0
 ## Separación angular entre proyectiles del abanico.
 @export_range(0.0, 90.0, 0.5, "suffix:°") var angulo_entre_proyectiles: float = 15.0
+## Distancia máxima al objetivo para disparar (Onda: radio de la onda).
+@export var alcance: float = 300.0
+@export var empuje: float = 120.0
 @export var escena_proyectil: PackedScene
 @export_range(0.0, 1.0, 0.01) var probabilidad_critico: float = 0.1
 @export var multiplicador_critico: float = 2.0
+## Probabilidad de crítico EXTRA contra enemigos con Quemadura o Escarcha.
+@export_range(0.0, 1.0, 0.01) var bonus_critico_vs_afectados: float = 0.0
 
 @export_group("Modificador")
 @export var bonus_proyectiles: int = 0
 ## 0.25 = +25% de daño. Los porcentajes de varios modificadores se suman.
 @export_range(-1.0, 5.0, 0.05) var bonus_danio_porcentaje: float = 0.0
 @export var bonus_rebotes: int = 0
+## -0.2 = -20% de recarga.
+@export_range(-0.9, 2.0, 0.05) var bonus_cooldown_porcentaje: float = 0.0
+## Daño extra contra enemigos con Quemadura o Escarcha.
+@export_range(0.0, 5.0, 0.05) var bonus_danio_vs_afectados: float = 0.0
+## Probabilidad de lanzar una réplica gratuita al impactar.
+@export_range(0.0, 1.0, 0.01) var probabilidad_eco: float = 0.0
+## Vida del Núcleo que cuesta cada disparo (no puede matarlo).
+@export var costo_vida_por_disparo: int = 0
 
 
 func es_activa() -> bool:
@@ -99,16 +119,22 @@ func crear_estadisticas() -> EstadisticasHechizo:
 	stats.danio_base = danio_base
 	stats.cantidad_proyectiles = cantidad_proyectiles
 	stats.rebotes = rebotes
+	stats.perforacion = perforacion
 	stats.velocidad_proyectil = velocidad_proyectil
 	stats.angulo_entre_proyectiles = angulo_entre_proyectiles
+	stats.alcance = alcance
+	stats.empuje = empuje
 	stats.probabilidad_critico = probabilidad_critico
 	stats.multiplicador_critico = multiplicador_critico
+	stats.bonus_critico_vs_afectados = bonus_critico_vs_afectados
 	return stats
 
 
-## Crea los proyectiles en abanico centrado hacia el objetivo, SIN agregarlos
-## al árbol. Sobrescribible en subclases para hechizos con otra forma.
-func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo) -> Array[Node2D]:
+## Instancia el hechizo (una vez por proyectil del abanico) SIN agregarlo al
+## árbol. Cada instancia recibe su ContextoHechizo vía `preparar()`.
+func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo,
+		lanzador: GestorDeRunas = null, ranura: int = -1,
+		es_replica: bool = false) -> Array[Node2D]:
 	var creados: Array[Node2D] = []
 	if escena_proyectil == null:
 		push_warning("La runa '%s' no tiene escena_proyectil asignada." % nombre)
@@ -119,12 +145,24 @@ func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo) -> Ar
 	var angulo_inicial: float = -paso * (stats.cantidad_proyectiles - 1) * 0.5
 
 	for i: int in stats.cantidad_proyectiles:
-		var proyectil := escena_proyectil.instantiate() as Projectile
-		var direccion: Vector2 = direccion_base.rotated(angulo_inicial + paso * i)
-		proyectil.setup(origen, direccion, stats.velocidad_proyectil, stats.get_danio(),
-				stats.color, stats.rebotes, stats.elemento,
-				stats.probabilidad_critico, stats.multiplicador_critico)
-		creados.append(proyectil)
+		var contexto := ContextoHechizo.new()
+		contexto.origen = origen
+		contexto.direccion = direccion_base.rotated(angulo_inicial + paso * i)
+		contexto.objetivo = objetivo
+		contexto.stats = stats
+		contexto.indice = i
+		contexto.total = stats.cantidad_proyectiles
+		contexto.lanzador = lanzador
+		contexto.ranura = ranura
+		contexto.es_replica = es_replica
+
+		var hechizo := escena_proyectil.instantiate() as Node2D
+		if not hechizo.has_method(&"preparar"):
+			push_error("La escena de '%s' no implementa preparar(ContextoHechizo)." % nombre)
+			hechizo.free()
+			continue
+		hechizo.call(&"preparar", contexto)
+		creados.append(hechizo)
 	return creados
 
 
@@ -135,6 +173,10 @@ func aplicar_modificador(stats: EstadisticasHechizo) -> void:
 	stats.cantidad_proyectiles = maxi(stats.cantidad_proyectiles + bonus_proyectiles, 1)
 	stats.multiplicador_danio += bonus_danio_porcentaje
 	stats.rebotes = maxi(stats.rebotes + bonus_rebotes, 0)
+	stats.multiplicador_cooldown += bonus_cooldown_porcentaje
+	stats.bonus_danio_vs_afectados += bonus_danio_vs_afectados
+	stats.probabilidad_eco = clampf(stats.probabilidad_eco + probabilidad_eco, 0.0, 1.0)
+	stats.costo_vida_por_disparo += costo_vida_por_disparo
 	stats.modificadores_aplicados.append(self)
 
 

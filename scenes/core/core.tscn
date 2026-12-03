@@ -4,12 +4,9 @@
 [ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://scenes/core/gestor_de_runas.tscn" id="3_gestor"]
 [ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="4_runa_data"]
-[ext_resource type="Resource" path="res://resources/runas/bola_de_fuego.tres" id="5_fuego"]
-[ext_resource type="Resource" path="res://resources/runas/fragmento_de_hielo.tres" id="6_hielo"]
-[ext_resource type="Resource" path="res://resources/runas/chispa.tres" id="7_rayo"]
-[ext_resource type="Resource" path="res://resources/runas/mod_division.tres" id="8_division"]
-[ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="9_potencia"]
-[ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="10_rebote"]
+[ext_resource type="Resource" path="res://resources/runas/activas/chispa_ignea.tres" id="5_chispa"]
+[ext_resource type="Resource" path="res://resources/runas/activas/fragmento_glacial.tres" id="6_glacial"]
+[ext_resource type="Resource" path="res://resources/runas/activas/arco_voltaico.tres" id="7_voltaico"]
 [ext_resource type="Script" path="res://scenes/core/anillo_runas_visual.gd" id="11_anillo"]
 [ext_resource type="Shader" path="res://scenes/efectos/flash.gdshader" id="12_flash"]
 [ext_resource type="Script" path="res://components/flash_component.gd" id="13_flash_component"]
@@ -37,7 +34,7 @@ max_health = 100
 
 [node name="GestorDeRunas" parent="." instance=ExtResource("3_gestor")]
 cantidad_ranuras = 6
-runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_fuego"), ExtResource("8_division"), ExtResource("9_potencia"), ExtResource("7_rayo"), ExtResource("10_rebote"), ExtResource("6_hielo")])
+runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_chispa"), null, ExtResource("6_glacial"), null, ExtResource("7_voltaico"), null])
 
 [node name="AnilloRunasVisual" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
 script = ExtResource("11_anillo")

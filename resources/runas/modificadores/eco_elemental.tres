@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_runa")
 tipo = 1
-nombre = "División"
-descripcion = "La runa activa a su izquierda dispara +1 proyectil en abanico."
-costo = 70
-bonus_proyectiles = 1
+nombre = "Eco Elemental"
+descripcion = "Al impactar, la runa activa a su izquierda tiene 25% de probabilidad de lanzar una réplica gratuita."
+costo = 80
+probabilidad_eco = 0.25

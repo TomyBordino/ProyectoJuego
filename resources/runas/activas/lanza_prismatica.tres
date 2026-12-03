@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Lanza Prismática"
+descripcion = "Disparo de largo alcance. +50% de probabilidad de crítico contra enemigos con Quemadura o Escarcha."
+costo = 75
+elemento = 3
+cooldown = 1.8
+danio_base = 22
+perforacion = 1
+velocidad_proyectil = 980.0
+alcance = 480.0
+empuje = 150.0
+probabilidad_critico = 0.1
+multiplicador_critico = 2.5
+bonus_critico_vs_afectados = 0.5
+escena_proyectil = ExtResource("2_escena")

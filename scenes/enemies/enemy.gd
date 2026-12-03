@@ -129,6 +129,19 @@ func esta_congelado() -> bool:
 	return _estados.esta_congelado()
 
 
+func tiene_estado_alterado() -> bool:
+	return _estados.tiene_estado_alterado()
+
+
+## Desplaza al enemigo hacia `punto` (Orbe Gravitatorio). La resistencia al
+## empuje también reduce la atracción: el Coloso apenas se mueve.
+func aplicar_atraccion(punto: Vector2, distancia: float) -> void:
+	if _dying:
+		return
+	var paso: float = distancia * (1.0 - data.resistencia_empuje)
+	global_position = global_position.move_toward(punto, paso)
+
+
 ## Devuelve el daño que pasa a la vida tras el escudo.
 func _absorber_con_escudo(danio: Danio) -> int:
 	if _escudo <= 0.0 or not _escudo_cubre(danio.direccion):

@@ -21,6 +21,16 @@ signal danado(cantidad: int)
 func _ready() -> void:
 	health.health_changed.connect(_on_health_changed)
 	health.died.connect(_on_died)
+	runas.pago_vida = pagar_vida
+
+
+## Costo de runas como Núcleo Inestable: nunca puede matar al Núcleo.
+## Sin flash ni sacudida: es un costo, no un golpe.
+func pagar_vida(cantidad: int) -> bool:
+	if health.current_health <= cantidad:
+		return false
+	health.take_damage(cantidad)
+	return true
 
 
 func take_damage(amount: int) -> void:

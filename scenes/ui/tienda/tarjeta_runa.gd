@@ -38,15 +38,32 @@ func mostrar_comprada() -> void:
 
 
 static func describir_stats(runa: RunaData) -> String:
-	if runa.es_activa():
-		return "Daño %d · Recarga %.1fs\nProyectiles %d · Rebotes %d" % [
-			runa.danio_base, runa.cooldown, runa.cantidad_proyectiles, runa.rebotes]
-
 	var partes: PackedStringArray = []
+	if runa.es_activa():
+		var cabecera: String = "Daño %d · Recarga %.1fs · Alcance %d" % [
+			runa.danio_base, runa.cooldown, roundi(runa.alcance)]
+		if runa.cantidad_proyectiles > 1:
+			partes.append("%d proyectiles" % runa.cantidad_proyectiles)
+		if runa.rebotes > 0:
+			partes.append("%d saltos" % runa.rebotes)
+		if runa.perforacion > 0:
+			partes.append("Perfora %d" % runa.perforacion)
+		if runa.bonus_critico_vs_afectados > 0.0:
+			partes.append("+%d%% crít. vs afectados" % roundi(runa.bonus_critico_vs_afectados * 100.0))
+		return cabecera if partes.is_empty() else cabecera + "\n" + " · ".join(partes)
+
 	if runa.bonus_proyectiles != 0:
 		partes.append("%+d proyectil" % runa.bonus_proyectiles)
 	if not is_zero_approx(runa.bonus_danio_porcentaje):
 		partes.append("%+d%% daño" % roundi(runa.bonus_danio_porcentaje * 100.0))
 	if runa.bonus_rebotes != 0:
-		partes.append("%+d rebote" % runa.bonus_rebotes)
+		partes.append("%+d rebotes" % runa.bonus_rebotes)
+	if not is_zero_approx(runa.bonus_cooldown_porcentaje):
+		partes.append("%+d%% recarga" % roundi(runa.bonus_cooldown_porcentaje * 100.0))
+	if runa.bonus_danio_vs_afectados > 0.0:
+		partes.append("+%d%% daño vs afectados" % roundi(runa.bonus_danio_vs_afectados * 100.0))
+	if runa.probabilidad_eco > 0.0:
+		partes.append("%d%% eco" % roundi(runa.probabilidad_eco * 100.0))
+	if runa.costo_vida_por_disparo > 0:
+		partes.append("Cuesta %d vida/disparo" % runa.costo_vida_por_disparo)
 	return " · ".join(partes)

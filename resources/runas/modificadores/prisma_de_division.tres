@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1_runa")
 tipo = 1
-nombre = "Potencia"
-descripcion = "La runa activa a su izquierda hace +25% de daño."
+nombre = "Prisma de División"
+descripcion = "La runa activa a su izquierda dispara +1 proyectil, con -15% de daño por proyectil."
 costo = 60
-bonus_danio_porcentaje = 0.25
+bonus_proyectiles = 1
+bonus_danio_porcentaje = -0.15

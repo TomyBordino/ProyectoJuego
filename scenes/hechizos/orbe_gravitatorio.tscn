@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="1_proyectil"]
+
+[node name="OrbeGravitatorio" instance=ExtResource("1_proyectil")]
+radius = 11.0
+lifetime = 4.5
+intensidad_brillo = 1.8
+fuerza_atraccion = 70.0
+radio_atraccion = 130.0

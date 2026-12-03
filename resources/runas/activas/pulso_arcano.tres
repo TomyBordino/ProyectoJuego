@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/hechizos/onda_pulso.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Pulso Arcano"
+descripcion = "Onda circular alrededor del Núcleo que empuja a los enemigos cercanos hacia atrás."
+costo = 55
+elemento = 3
+cooldown = 2.5
+danio_base = 6
+alcance = 170.0
+empuje = 650.0
+probabilidad_critico = 0.0
+escena_proyectil = ExtResource("2_escena")

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Chispa Ígnea"
+descripcion = "Disparo rápido de recarga corta. Cada impacto aplica 1 carga de Quemadura."
+costo = 45
+elemento = 0
+cooldown = 0.6
+danio_base = 6
+velocidad_proyectil = 780.0
+alcance = 300.0
+empuje = 60.0
+escena_proyectil = ExtResource("2_escena")

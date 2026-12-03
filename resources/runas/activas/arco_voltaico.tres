@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/hechizos/rayo_encadenado.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Arco Voltaico"
+descripcion = "Rayo instantáneo que salta entre 2 enemigos cercanos. Sobre Escarcha provoca Sobrecarga."
+costo = 60
+elemento = 2
+cooldown = 1.5
+danio_base = 10
+rebotes = 2
+alcance = 280.0
+empuje = 40.0
+escena_proyectil = ExtResource("2_escena")

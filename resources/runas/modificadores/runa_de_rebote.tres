@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_runa")
 tipo = 1
-nombre = "Rebote"
-descripcion = "Los proyectiles de la runa activa a su izquierda rebotan +1 vez."
-costo = 80
-bonus_rebotes = 1
+nombre = "Runa de Rebote"
+descripcion = "Los proyectiles de la runa activa a su izquierda rebotan +2 veces en enemigos cercanos."
+costo = 70
+bonus_rebotes = 2

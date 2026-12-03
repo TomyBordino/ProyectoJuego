@@ -201,7 +201,8 @@ func _describir_ranura_anillo(indice: int) -> String:
 		return ""
 	if runa.es_activa():
 		var stats: EstadisticasHechizo = _gestor_runas.get_estadisticas(indice)
-		var texto: String = "%d daño x%d" % [stats.get_danio(), stats.cantidad_proyectiles]
+		var texto: String = "%d daño x%d · %.1fs" % [stats.get_danio(),
+				stats.cantidad_proyectiles, stats.get_cooldown()]
 		if stats.rebotes > 0:
 			texto += " · reb %d" % stats.rebotes
 		return texto

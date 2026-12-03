@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/hechizos/orbe_gravitatorio.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Orbe Gravitatorio"
+descripcion = "Proyectil lento que atraviesa enemigos y atrae a los cercanos mientras avanza."
+costo = 70
+elemento = 3
+cooldown = 3.0
+danio_base = 14
+perforacion = 5
+velocidad_proyectil = 140.0
+alcance = 320.0
+empuje = 0.0
+escena_proyectil = ExtResource("2_escena")

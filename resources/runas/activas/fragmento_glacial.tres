@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_escena"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Fragmento Glacial"
+descripcion = "Esquirla que atraviesa 1 enemigo y aplica Escarcha (-40% velocidad, 3 s)."
+costo = 50
+elemento = 1
+cooldown = 1.2
+danio_base = 12
+perforacion = 1
+velocidad_proyectil = 560.0
+alcance = 300.0
+empuje = 90.0
+escena_proyectil = ExtResource("2_escena")

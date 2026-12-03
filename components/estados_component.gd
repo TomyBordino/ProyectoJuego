@@ -59,6 +59,11 @@ func esta_congelado() -> bool:
 	return _escarcha_restante > 0.0
 
 
+## true si tiene Quemadura o Escarcha (para bonus condicionales).
+func tiene_estado_alterado() -> bool:
+	return esta_congelado() or not _quemadura_dps.is_empty()
+
+
 func get_multiplicador_velocidad() -> float:
 	return 1.0 - reduccion_velocidad if esta_congelado() else 1.0
 

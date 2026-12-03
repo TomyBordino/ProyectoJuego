@@ -2,18 +2,23 @@
 
 [ext_resource type="Script" path="res://scenes/ui/tienda/tienda_ui.gd" id="1_tienda"]
 [ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="2_runa_data"]
-[ext_resource type="Resource" path="res://resources/runas/bola_de_fuego.tres" id="3_fuego"]
-[ext_resource type="Resource" path="res://resources/runas/fragmento_de_hielo.tres" id="4_hielo"]
-[ext_resource type="Resource" path="res://resources/runas/chispa.tres" id="5_rayo"]
-[ext_resource type="Resource" path="res://resources/runas/mod_division.tres" id="6_division"]
-[ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="7_potencia"]
-[ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="8_rebote"]
-[ext_resource type="Resource" path="res://resources/runas/misil_arcano.tres" id="9_arcano"]
+[ext_resource type="Resource" path="res://resources/runas/activas/chispa_ignea.tres" id="r1"]
+[ext_resource type="Resource" path="res://resources/runas/activas/fragmento_glacial.tres" id="r2"]
+[ext_resource type="Resource" path="res://resources/runas/activas/arco_voltaico.tres" id="r3"]
+[ext_resource type="Resource" path="res://resources/runas/activas/pulso_arcano.tres" id="r4"]
+[ext_resource type="Resource" path="res://resources/runas/activas/orbe_gravitatorio.tres" id="r5"]
+[ext_resource type="Resource" path="res://resources/runas/activas/lanza_prismatica.tres" id="r6"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/prisma_de_division.tres" id="r7"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/runa_de_rebote.tres" id="r8"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/catalizador_termico.tres" id="r9"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/acelerador_de_flujo.tres" id="r10"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/eco_elemental.tres" id="r11"]
+[ext_resource type="Resource" path="res://resources/runas/modificadores/nucleo_inestable.tres" id="r12"]
 
 [node name="TiendaUI" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_tienda")
-runas_disponibles = Array[ExtResource("2_runa_data")]([ExtResource("3_fuego"), ExtResource("4_hielo"), ExtResource("5_rayo"), ExtResource("6_division"), ExtResource("7_potencia"), ExtResource("8_rebote"), ExtResource("9_arcano")])
+runas_disponibles = Array[ExtResource("2_runa_data")]([ExtResource("r1"), ExtResource("r2"), ExtResource("r3"), ExtResource("r4"), ExtResource("r5"), ExtResource("r6"), ExtResource("r7"), ExtResource("r8"), ExtResource("r9"), ExtResource("r10"), ExtResource("r11"), ExtResource("r12")])
 
 [node name="Fondo" type="ColorRect" parent="."]
 anchors_preset = 15

@@ -22,6 +22,8 @@ signal estadisticas_recalculadas
 @export_range(1, 12) var cantidad_ranuras: int = 6
 ## Puede contener huecos vacíos (<empty>) para dejar ranuras libres.
 @export var runas_iniciales: Array[RunaData] = []
+## Alcance por defecto. El área de detección crece hasta el mayor `alcance`
+## de las runas equipadas (p. ej. Lanza Prismática).
 @export var rango: float = 300.0
 ## true: varios modificadores seguidos se apilan sobre la misma ACTIVA.
 ## false: solo cuenta el modificador inmediatamente a la derecha de la ACTIVA.
@@ -32,15 +34,20 @@ var _estadisticas: Array[EstadisticasHechizo] = [] ## Solo en ranuras ACTIVA.
 var _ranura_potenciada: Array[int] = [] ## Por modificador: índice de su ACTIVA o -1.
 var _cooldowns_restantes: Array[float] = []
 var _activo: bool = true
+var _forma: CircleShape2D
+
+## Lo asigna el Núcleo: func(cantidad: int) -> bool. Paga costos de vida
+## (Núcleo Inestable); devuelve false si no puede pagar.
+var pago_vida: Callable
 
 @onready var _area_deteccion: Area2D = $AreaDeteccion
 @onready var _forma_deteccion: CollisionShape2D = $AreaDeteccion/CollisionShape2D
 
 
 func _ready() -> void:
-	var forma := CircleShape2D.new()
-	forma.radius = rango
-	_forma_deteccion.shape = forma
+	_forma = CircleShape2D.new()
+	_forma.radius = rango
+	_forma_deteccion.shape = _forma
 
 	_ranuras.resize(cantidad_ranuras)
 	_estadisticas.resize(cantidad_ranuras)
@@ -57,9 +64,6 @@ func _physics_process(delta: float) -> void:
 	if not _activo:
 		return
 
-	var objetivo: Enemy = null
-	var objetivo_buscado: bool = false
-
 	for i: int in cantidad_ranuras:
 		var stats: EstadisticasHechizo = _estadisticas[i]
 		if stats == null:
@@ -69,13 +73,12 @@ func _physics_process(delta: float) -> void:
 		if _cooldowns_restantes[i] > 0.0:
 			continue
 
-		if not objetivo_buscado:
-			objetivo = buscar_objetivo_mas_cercano()
-			objetivo_buscado = true
-		if objetivo == null:
-			return # Nadie en rango: las runas listas esperan cargadas.
-
+		# Cada runa busca dentro de SU alcance; si nadie está, espera cargada.
+		var objetivo: Enemy = buscar_objetivo_mas_cercano(stats.alcance)
+		if objetivo == null or not _pagar_costo(stats):
+			continue
 		_lanzar(i, objetivo)
+		_cooldowns_restantes[i] = stats.get_cooldown()
 
 
 # --- API pública -----------------------------------------------------------
@@ -147,18 +150,29 @@ func get_ranura_potenciada(ranura: int) -> int:
 ## 0.0 = recién lanzada, 1.0 = lista.
 func get_progreso_cooldown(ranura: int) -> float:
 	var stats: EstadisticasHechizo = get_estadisticas(ranura)
-	if stats == null or stats.cooldown <= 0.0:
+	if stats == null:
 		return 1.0
-	return 1.0 - (_cooldowns_restantes[ranura] / stats.cooldown)
+	return 1.0 - (_cooldowns_restantes[ranura] / stats.get_cooldown())
+
+
+## Eco Elemental: relanza la runa de `ranura` gratis (sin cooldown ni costo).
+## Las réplicas no pueden generar otras réplicas.
+func lanzar_replica(ranura: int) -> void:
+	if not _activo or not _es_ranura_valida(ranura) or _estadisticas[ranura] == null:
+		return
+	var objetivo: Enemy = buscar_objetivo_mas_cercano(_estadisticas[ranura].alcance)
+	if objetivo != null:
+		_lanzar(ranura, objetivo, true)
 
 
 func set_activo(activo: bool) -> void:
 	_activo = activo
 
 
-func buscar_objetivo_mas_cercano() -> Enemy:
+func buscar_objetivo_mas_cercano(alcance: float = -1.0) -> Enemy:
+	var limite: float = rango if alcance <= 0.0 else alcance
 	var mas_cercano: Enemy = null
-	var menor_dist_sq: float = INF
+	var menor_dist_sq: float = limite * limite
 	for area: Area2D in _area_deteccion.get_overlapping_areas():
 		var enemigo := area as Enemy
 		if enemigo == null or enemigo.is_dying():
@@ -195,17 +209,32 @@ func _recalcular_estadisticas() -> void:
 			j = _siguiente(j)
 
 		_estadisticas[i] = stats
-		_cooldowns_restantes[i] = minf(_cooldowns_restantes[i], stats.cooldown)
+		_cooldowns_restantes[i] = minf(_cooldowns_restantes[i], stats.get_cooldown())
 
+	_actualizar_area_deteccion()
 	estadisticas_recalculadas.emit()
 
 
-func _lanzar(ranura: int, objetivo: Enemy) -> void:
+func _actualizar_area_deteccion() -> void:
+	var radio: float = rango
+	for stats: EstadisticasHechizo in _estadisticas:
+		if stats != null:
+			radio = maxf(radio, stats.alcance)
+	if _forma != null:
+		_forma.radius = radio
+
+
+func _pagar_costo(stats: EstadisticasHechizo) -> bool:
+	if stats.costo_vida_por_disparo <= 0 or not pago_vida.is_valid():
+		return true
+	return pago_vida.call(stats.costo_vida_por_disparo)
+
+
+func _lanzar(ranura: int, objetivo: Enemy, es_replica: bool = false) -> void:
 	var runa: RunaData = _ranuras[ranura]
 	var stats: EstadisticasHechizo = _estadisticas[ranura]
-	for nodo: Node2D in runa.lanzar(global_position, objetivo, stats):
+	for nodo: Node2D in runa.lanzar(global_position, objetivo, stats, self, ranura, es_replica):
 		proyectil_creado.emit(nodo)
-	_cooldowns_restantes[ranura] = stats.cooldown
 	runa_lanzada.emit(ranura, runa, objetivo)
 
 
