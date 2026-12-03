@@ -52,6 +52,15 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 ## impulso de 450 desplaza ~100 px y se apaga suavemente.
 @export var friccion_empuje: float = 4.5
 
+@export_group("Animación")
+## Aparición: escala 0 -> 1 con rebote (TRANS_BACK).
+@export var duracion_aparicion: float = 0.3
+## Bamboleo al caminar: inclinación máxima (radianes) y aplastamiento.
+@export var amplitud_bamboleo: float = 0.14
+@export var aplastamiento_paso: float = 0.06
+## Píxeles recorridos por "paso" completo, relativo al radio (más grande = más lento).
+@export var longitud_paso_relativa: float = 2.4
+
 @export_group("Disolución")
 ## Duración de la disolución al morir (el nodo se libera al terminar).
 @export var duracion_disolucion: float = 0.35
@@ -73,6 +82,15 @@ var _direccion_fija: Vector2 = Vector2.ZERO
 var _ultimo_elemento: int = Danio.SIN_ELEMENTO
 ## Copia propia del material (disolución + flash): cada enemigo anima el suyo.
 var _material_disolucion: ShaderMaterial
+## Escala animada por la aparición; el bamboleo se aplica encima.
+var _escala_aparicion: float = 1.0
+var _fase_paso: float = 0.0
+var _intensidad_paso: float = 0.0
+var _anima_movimiento: bool = true
+
+const SHADER_DISOLUCION: Shader = preload("res://shaders/disolucion_enemigo.gdshader")
+## Ruido compartido por TODOS los enemigos: generarlo una vez y no 300.
+static var _ruido_compartido: NoiseTexture2D
 
 @onready var _health: HealthComponent = $HealthComponent
 @onready var _estados: EstadosComponent = $EstadosComponent
@@ -96,11 +114,11 @@ func _ready() -> void:
 	assert(data != null, "Enemy necesita un EnemigoData (usar setup()).")
 	global_position = _start_position
 	add_to_group(&"enemies")
-	# Duplicar el material: si no, un enemigo que se disuelve (o parpadea)
-	# arrastraría a todos los demás que comparten el recurso.
-	if material is ShaderMaterial:
-		material = material.duplicate()
-		_material_disolucion = material as ShaderMaterial
+	_configurar_material()
+	# Las balas enemigas (LINEA_RECTA) no aparecen con rebote ni bambolean.
+	_anima_movimiento = data.comportamiento != EnemigoData.Comportamiento.LINEA_RECTA
+	if _anima_movimiento:
+		_animar_aparicion()
 
 	var forma := CircleShape2D.new()
 	forma.radius = data.radio
@@ -127,9 +145,68 @@ func _physics_process(delta: float) -> void:
 	if _empuje.length_squared() < 1.0:
 		_empuje = Vector2.ZERO
 
+	var posicion_previa: Vector2 = global_position
 	if is_instance_valid(_target):
 		_actualizar_comportamiento(delta)
 	global_position += _empuje * delta
+	if _anima_movimiento:
+		_actualizar_bamboleo(global_position.distance_to(posicion_previa), delta)
+
+
+# --- Material y animaciones procedurales -----------------------------------
+
+## Crea (o duplica) el ShaderMaterial de disolución por código y le asigna
+## el ruido: no depende de que la escena lo tenga bien configurado.
+## Duplicar es clave: si no, un enemigo que se disuelve (o parpadea)
+## arrastraría a todos los que comparten el recurso.
+func _configurar_material() -> void:
+	var existente := material as ShaderMaterial
+	if existente != null and existente.shader == SHADER_DISOLUCION:
+		_material_disolucion = existente.duplicate() as ShaderMaterial
+	else:
+		_material_disolucion = ShaderMaterial.new()
+		_material_disolucion.shader = SHADER_DISOLUCION
+	if _material_disolucion.get_shader_parameter(&"noise_texture") == null:
+		_material_disolucion.set_shader_parameter(&"noise_texture", get_ruido_compartido())
+	_material_disolucion.set_shader_parameter(&"progreso", 0.0)
+	material = _material_disolucion
+
+
+static func get_ruido_compartido() -> NoiseTexture2D:
+	if _ruido_compartido == null:
+		var ruido := FastNoiseLite.new()
+		ruido.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		ruido.frequency = 0.04
+		ruido.fractal_octaves = 3
+		_ruido_compartido = NoiseTexture2D.new()
+		_ruido_compartido.width = 128
+		_ruido_compartido.height = 128
+		_ruido_compartido.seamless = true
+		_ruido_compartido.noise = ruido
+	return _ruido_compartido
+
+
+func _animar_aparicion() -> void:
+	# 0.01 y no 0: una escala nula rompe la transformada de la colisión.
+	_escala_aparicion = 0.01
+	scale = Vector2.ONE * _escala_aparicion
+	_fase_paso = randf() * TAU # Que no bamboleen todos sincronizados.
+	var tween: Tween = create_tween()
+	tween.tween_property(self, ^"_escala_aparicion", 1.0, duracion_aparicion) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Inclinación lateral + aplastamiento alternado proporcional a lo que
+## camina; quieto (tiradores en posición, congelados) vuelve a reposo.
+func _actualizar_bamboleo(distancia: float, delta: float) -> void:
+	var moviendose: bool = distancia > 0.05
+	_intensidad_paso = move_toward(_intensidad_paso, 1.0 if moviendose else 0.0, delta * 4.0)
+	_fase_paso += distancia / maxf(data.radio * longitud_paso_relativa, 1.0) * TAU
+	var onda: float = sin(_fase_paso) * _intensidad_paso
+	rotation = onda * amplitud_bamboleo
+	# El aplastamiento va al doble de frecuencia: un "pisotón" por lado.
+	var aplastar: float = absf(sin(_fase_paso)) * aplastamiento_paso * _intensidad_paso
+	scale = Vector2(_escala_aparicion * (1.0 + aplastar), _escala_aparicion * (1.0 - aplastar))
 
 
 ## Punto de extensión: los Jefes lo sobrescriben con su máquina de estados.
@@ -452,7 +529,9 @@ func _draw() -> void:
 		var proporcion: float = _escudo / _escudo_maximo
 		var grosor: float = 2.0 + 3.0 * proporcion
 		if data.escudo_frontal and is_instance_valid(_target):
-			var angulo: float = global_position.direction_to(_target.global_position).angle()
+			# Restar la rotación: _draw es local y el bamboleo rota al enemigo.
+			var angulo: float = global_position.direction_to(_target.global_position).angle() \
+					- rotation
 			var mitad: float = deg_to_rad(data.angulo_escudo * 0.5)
 			draw_arc(Vector2.ZERO, data.radio + 6.0, angulo - mitad, angulo + mitad, 20,
 					COLOR_ESCUDO, grosor)

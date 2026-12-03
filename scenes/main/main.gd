@@ -36,6 +36,7 @@ var _ultima_oleada_superada: int = 0
 
 
 func _ready() -> void:
+	_configurar_glow()
 	var centro: Vector2 = get_viewport_rect().size * 0.5
 	_core.global_position = centro
 	_camara.global_position = centro
@@ -178,3 +179,34 @@ func _on_core_destroyed() -> void:
 	var oleada: int = _oleadas.numero_oleada
 	_hud.show_game_over(oleada, SaveManager.registrar_fin_partida(oleada))
 	get_tree().paused = true
+
+
+## Glow 2D por código (fuente de verdad; pisa lo que tenga la escena).
+## Solo florece lo que supera 1.0: los shaders (HDR 1.3–3.5) y proyectiles
+## brillan, la UI (colores <= 1) no. Las CanvasLayer con layer > 0 (HUD,
+## tienda, sinergias) quedan por encima de canvas_max_layer.
+func _configurar_glow() -> void:
+	var mundo := get_node_or_null(^"WorldEnvironment") as WorldEnvironment
+	if mundo == null:
+		mundo = WorldEnvironment.new()
+		mundo.name = &"WorldEnvironment"
+		add_child(mundo)
+	var entorno: Environment = mundo.environment
+	if entorno == null:
+		entorno = Environment.new()
+		mundo.environment = entorno
+	entorno.background_mode = Environment.BG_CANVAS
+	entorno.background_canvas_max_layer = 0
+	entorno.glow_enabled = true
+	entorno.set_glow_level(0, 0.0)
+	entorno.set_glow_level(1, 0.6)
+	entorno.set_glow_level(2, 1.0)
+	entorno.set_glow_level(3, 0.5)
+	entorno.set_glow_level(4, 0.25)
+	entorno.glow_intensity = 0.8
+	entorno.glow_strength = 1.0
+	entorno.glow_bloom = 0.0
+	entorno.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	entorno.glow_hdr_threshold = 1.0
+	entorno.glow_hdr_scale = 2.0
+	entorno.glow_hdr_luminance_cap = 12.0

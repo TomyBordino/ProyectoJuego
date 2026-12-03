@@ -4,29 +4,7 @@
 [ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
 [ext_resource type="Script" path="res://components/estados_component.gd" id="3_estados"]
 [ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="4_basico"]
-[ext_resource type="Shader" path="res://scenes/efectos/disolucion_enemigo.gdshader" id="5_disolucion"]
 [ext_resource type="Script" path="res://components/flash_component.gd" id="6_flash_component"]
-
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_disolucion"]
-frequency = 0.04
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_disolucion"]
-width = 128
-height = 128
-seamless = true
-noise = SubResource("FastNoiseLite_disolucion")
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_disolucion"]
-shader = ExtResource("5_disolucion")
-shader_parameter/noise_texture = SubResource("NoiseTexture2D_disolucion")
-shader_parameter/progreso = 0.0
-shader_parameter/color_borde = Color(1, 0.55, 0.15, 1)
-shader_parameter/grosor_borde = 0.08
-shader_parameter/intensidad_borde = 2.5
-shader_parameter/escala_ruido = 48.0
-shader_parameter/usar_uv = false
-shader_parameter/flash = 0.0
-shader_parameter/flash_color = Color(1, 1, 1, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_enemy"]
 radius = 14.0
@@ -34,7 +12,6 @@ radius = 14.0
 [node name="Enemy" type="Area2D"]
 collision_layer = 2
 collision_mask = 1
-material = SubResource("ShaderMaterial_disolucion")
 script = ExtResource("1_enemy")
 data = ExtResource("4_basico")
 

@@ -17,8 +17,6 @@ signal escudo_cambiado(actual: int, maximo: int)
 
 @export var radius: float = 32.0
 @export var color: Color = Color(0.3, 0.8, 1.0)
-## Multiplicador HDR: con vida llena el Núcleo brilla; al perderla se apaga.
-@export var intensidad_brillo: float = 1.6
 
 @export_group("Escudo")
 ## Segundos sin recibir daño antes de empezar a regenerar el escudo.
@@ -137,11 +135,8 @@ func _on_died() -> void:
 
 
 func _draw() -> void:
-	# Placeholder visual: el núcleo se oscurece a medida que pierde vida.
-	var hp_ratio: float = float(health.current_health) / float(health.max_health)
-	var intensidad: float = lerpf(0.5, intensidad_brillo, hp_ratio)
-	draw_circle(Vector2.ZERO, radius,
-			Color(color.r * intensidad, color.g * intensidad, color.b * intensidad))
+	# El cristal lo dibuja EnergiaNucleo (shader), que también se apaga con
+	# la vida. Acá quedan solo el escudo y la guía de alcance.
 	# Escudo: anillo exterior proporcional.
 	if estadisticas.escudo_maximo > 0 and escudo > 0.0:
 		var proporcion: float = escudo / estadisticas.escudo_maximo

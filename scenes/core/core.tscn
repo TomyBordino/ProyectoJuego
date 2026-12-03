@@ -12,7 +12,6 @@
 [ext_resource type="Script" path="res://components/flash_component.gd" id="13_flash_component"]
 [ext_resource type="Script" path="res://scenes/core/pulso_sobrecarga.gd" id="14_pulso"]
 [ext_resource type="Script" path="res://scenes/core/enfoque_prioridad.gd" id="15_enfoque"]
-[ext_resource type="Shader" path="res://scenes/efectos/energia_nucleo.gdshader" id="16_energia_shader"]
 [ext_resource type="Script" path="res://scenes/core/energia_nucleo_visual.gd" id="17_energia"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
@@ -20,23 +19,6 @@ resource_local_to_scene = true
 shader = ExtResource("12_flash")
 shader_parameter/flash = 0.0
 shader_parameter/flash_color = Color(1, 1, 1, 1)
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_energia"]
-shader = ExtResource("16_energia_shader")
-shader_parameter/color_primario = Color(0.3, 0.8, 1, 1)
-shader_parameter/color_sobrecarga = Color(1, 0.75, 0.25, 1)
-shader_parameter/factor_sobrecarga = 0.0
-shader_parameter/fase = 0.0
-shader_parameter/usar_time = false
-shader_parameter/velocidad_respaldo = 0.6
-shader_parameter/radio_cristal = 0.55
-shader_parameter/radio_anillo = 0.82
-shader_parameter/cantidad_ondas = 3.0
-shader_parameter/cantidad_runas = 12.0
-shader_parameter/emision_base = 1.3
-shader_parameter/emision_sobrecarga = 3.5
-shader_parameter/vida = 1.0
-shader_parameter/destello = 0.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_core"]
 radius = 32.0
@@ -57,8 +39,7 @@ max_health = 100
 cantidad_ranuras = 6
 runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_chispa"), null, ExtResource("6_glacial"), null, ExtResource("7_voltaico"), null])
 
-[node name="EnergiaNucleo" type="ColorRect" parent="." node_paths=PackedStringArray("pulso")]
-material = SubResource("ShaderMaterial_energia")
+[node name="EnergiaNucleo" type="ColorRect" parent="." node_paths=PackedStringArray("pulso", "gestor")]
 offset_left = -61.0
 offset_top = -61.0
 offset_right = 61.0
@@ -66,6 +47,7 @@ offset_bottom = 61.0
 mouse_filter = 2
 script = ExtResource("17_energia")
 pulso = NodePath("../PulsoSobrecarga")
+gestor = NodePath("../GestorDeRunas")
 
 [node name="AnilloRunasVisual" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
 script = ExtResource("11_anillo")
