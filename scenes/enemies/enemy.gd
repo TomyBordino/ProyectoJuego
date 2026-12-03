@@ -167,6 +167,12 @@ func aplicar_quemadura(dps: float) -> void:
 		_estados.agregar_quemadura(dps)
 
 
+func aplicar_escarcha() -> void:
+	if not _dying:
+		_estados.aplicar_escarcha()
+		queue_redraw()
+
+
 ## Desplaza al enemigo hacia `punto` (Orbe Gravitatorio). La resistencia al
 ## empuje también reduce la atracción: el Coloso apenas se mueve.
 func aplicar_atraccion(punto: Vector2, distancia: float) -> void:

@@ -45,8 +45,7 @@ func aplicar_impacto(danio: Danio) -> bool:
 		RunaData.Elemento.FUEGO:
 			agregar_quemadura(danio.cantidad * porcentaje_quemadura)
 		RunaData.Elemento.HIELO:
-			_escarcha_restante = duracion_escarcha
-			estados_cambiados.emit()
+			aplicar_escarcha()
 		RunaData.Elemento.RAYO:
 			if esta_congelado():
 				_escarcha_restante = 0.0
@@ -57,6 +56,12 @@ func aplicar_impacto(danio: Danio) -> bool:
 				_escarcha_restante = duracion_escarcha
 				estados_cambiados.emit()
 	return false
+
+
+## Escarcha sin daño (Nova Glacial). Renueva la duración.
+func aplicar_escarcha() -> void:
+	_escarcha_restante = duracion_escarcha
+	estados_cambiados.emit()
 
 
 func esta_congelado() -> bool:

@@ -43,6 +43,9 @@ func _resolver_cadena() -> void:
 	var desde: Vector2 = _contexto.origen
 	var actual: Enemy = _elegir_primer_objetivo()
 	var saltos_restantes: int = stats.rebotes
+	# Arco Voltaico Nv.3: alcanza al doble de enemigos (saltos + 1, x2).
+	if stats.tiene_evolucion(RunaData.Evolucion.CADENA_DOBLE):
+		saltos_restantes = (stats.rebotes + 1) * 2 - 1
 	_puntos.append(desde)
 
 	while actual != null:

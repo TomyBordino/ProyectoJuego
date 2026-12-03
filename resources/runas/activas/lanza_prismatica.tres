@@ -18,4 +18,6 @@ empuje = 150.0
 probabilidad_critico = 0.1
 multiplicador_critico = 2.5
 bonus_critico_vs_afectados = 0.5
+evolucion = 4
+descripcion_evolucion = "Atraviesa a TODOS los enemigos en su camino."
 escena_proyectil = ExtResource("2_escena")

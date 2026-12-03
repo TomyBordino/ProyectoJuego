@@ -14,4 +14,6 @@ danio_base = 6
 alcance = 170.0
 empuje = 650.0
 probabilidad_critico = 0.0
+evolucion = 5
+descripcion_evolucion = "Emite una segunda onda inmediatamente después de la primera."
 escena_proyectil = ExtResource("2_escena")

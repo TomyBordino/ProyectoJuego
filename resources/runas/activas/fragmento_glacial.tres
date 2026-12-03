@@ -15,4 +15,6 @@ perforacion = 1
 velocidad_proyectil = 560.0
 alcance = 300.0
 empuje = 90.0
+evolucion = 3
+descripcion_evolucion = "Cada impacto libera una nova que congela a los enemigos cercanos."
 escena_proyectil = ExtResource("2_escena")

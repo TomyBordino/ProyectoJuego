@@ -15,4 +15,6 @@ perforacion = 5
 velocidad_proyectil = 140.0
 alcance = 320.0
 empuje = 0.0
+evolucion = 6
+descripcion_evolucion = "Al desaparecer colapsa: implosión con x2 daño en su radio de atracción."
 escena_proyectil = ExtResource("2_escena")

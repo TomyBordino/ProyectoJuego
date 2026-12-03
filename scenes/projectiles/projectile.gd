@@ -8,6 +8,9 @@ extends Area2D
 ##   2. Rebote: se redirige al enemigo más cercano no golpeado.
 ##   3. Si no le queda ninguno, desaparece.
 ## Opcional: atracción gravitatoria (Orbe) mientras avanza.
+##
+## Evoluciones de Nivel 3 que resuelve el proyectil (ver RunaData.Evolucion):
+##   CHARCO_LAVA (por impacto), NOVA_GLACIAL (por impacto), COLAPSO (al final).
 
 @export var radius: float = 5.0
 @export var lifetime: float = 2.0 ## Se reinicia en cada rebote.
@@ -19,6 +22,10 @@ extends Area2D
 ## Px/s con que arrastra enemigos cercanos hacia sí. 0 = desactivado.
 @export var fuerza_atraccion: float = 0.0
 @export var radio_atraccion: float = 120.0
+
+@export_group("Evoluciones (Nv. 3)")
+@export var radio_nova_glacial: float = 75.0
+@export var multiplicador_colapso: float = 2.0
 
 var color: Color = Color(1.0, 0.9, 0.3)
 
@@ -69,6 +76,7 @@ func _on_area_entered(area: Area2D) -> void:
 	_golpeados[enemy.get_instance_id()] = true
 	enemy.recibir_danio(_stats.crear_danio(enemy, _direction))
 	_contexto.intentar_eco()
+	_aplicar_evolucion_impacto(enemy.global_position)
 
 	if _perforaciones_restantes > 0:
 		_perforaciones_restantes -= 1
@@ -114,8 +122,51 @@ func _atraer_enemigos(delta: float) -> void:
 
 
 func _terminar() -> void:
+	if _terminado and is_queued_for_deletion():
+		return
 	_terminado = true
+	if _stats.tiene_evolucion(RunaData.Evolucion.COLAPSO):
+		_colapsar()
 	queue_free()
+
+
+# --- Evoluciones (Nv. 3) -----------------------------------------------------
+
+func _aplicar_evolucion_impacto(punto: Vector2) -> void:
+	match _stats.evolucion:
+		RunaData.Evolucion.CHARCO_LAVA:
+			var charco := CharcoLava.new()
+			charco.configurar(punto, _stats)
+			# Estamos dentro de un callback físico: agregar diferido.
+			get_parent().add_child.call_deferred(charco)
+		RunaData.Evolucion.NOVA_GLACIAL:
+			var radio_sq: float = radio_nova_glacial * radio_nova_glacial
+			for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
+				var enemigo := nodo as Enemy
+				if enemigo != null and punto.distance_squared_to(enemigo.global_position) <= radio_sq:
+					enemigo.aplicar_escarcha()
+			_crear_explosion(punto, radio_nova_glacial)
+
+
+## Orbe Gravitatorio Nv.3: implosión al desaparecer.
+func _colapsar() -> void:
+	var radio_sq: float = radio_atraccion * radio_atraccion
+	var danio: int = roundi(_stats.get_danio() * multiplicador_colapso)
+	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemigo := nodo as Enemy
+		if enemigo == null or enemigo.is_dying():
+			continue
+		if global_position.distance_squared_to(enemigo.global_position) <= radio_sq:
+			var hacia_centro: Vector2 = enemigo.global_position.direction_to(global_position)
+			enemigo.recibir_danio(Danio.crear(danio, _stats.elemento, hacia_centro, 200.0))
+	_crear_explosion(global_position, radio_atraccion)
+	Efectos.sacudir_camara(self, 5.0, 0.15)
+
+
+func _crear_explosion(punto: Vector2, radio_efecto: float) -> void:
+	var explosion := EfectoExplosion.new()
+	explosion.configurar(punto, radio_efecto, color, 0.3)
+	get_parent().add_child.call_deferred(explosion)
 
 
 func _draw() -> void:

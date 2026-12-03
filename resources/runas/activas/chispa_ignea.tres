@@ -14,4 +14,6 @@ danio_base = 6
 velocidad_proyectil = 780.0
 alcance = 300.0
 empuje = 60.0
+evolucion = 1
+descripcion_evolucion = "Cada impacto deja un charco de lava que quema a quien lo pise."
 escena_proyectil = ExtResource("2_escena")

@@ -14,4 +14,6 @@ danio_base = 10
 rebotes = 2
 alcance = 280.0
 empuje = 40.0
+evolucion = 2
+descripcion_evolucion = "El rayo salta al doble de enemigos."
 escena_proyectil = ExtResource("2_escena")

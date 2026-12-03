@@ -5,6 +5,9 @@ extends RefCounted
 ## el anillo; el .tres original nunca se modifica.
 
 var elemento: RunaData.Elemento = RunaData.Elemento.FUEGO
+var nivel: int = 1
+## Evolución de Nivel 3 activa (NINGUNA si la runa no está evolucionada).
+var evolucion: RunaData.Evolucion = RunaData.Evolucion.NINGUNA
 var color: Color = Color.WHITE
 var cooldown: float = 1.0
 var danio_base: int = 10
@@ -34,6 +37,10 @@ var modificadores_aplicados: Array[RunaData] = []
 
 func get_danio() -> int:
 	return maxi(roundi(danio_base * multiplicador_danio), 1)
+
+
+func tiene_evolucion(valor: RunaData.Evolucion) -> bool:
+	return evolucion == valor
 
 
 func get_cooldown() -> float:

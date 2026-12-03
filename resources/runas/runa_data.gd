@@ -9,18 +9,42 @@ extends Resource
 ## - MODIFICADOR: no dispara; potencia a la runa ACTIVA que tiene a su
 ##   izquierda en el anillo (la ranura anterior, sentido antihorario).
 ##
-## Es solo datos + comportamiento: no guarda estado de partida, así un mismo
-## .tres puede equiparse en varias ranuras. Es @tool solo para que el
-## Inspector muestre únicamente los campos del tipo elegido.
+## NIVELES Y FUSIÓN: el .tres del catálogo es la "plantilla" (Nivel 1). Al
+## comprar o equipar una runa se crea una INSTANCIA con `instanciar()`, así
+## cada copia tiene su propio `nivel`. Dos copias idénticas del mismo nivel
+## se fusionan (`crear_nivel_superior()`) en una del nivel siguiente:
+##   - Nivel 2: +60% de daño y -10% de recarga (MODIFICADOR: bonus x1.5).
+##   - Nivel 3 (Evolución): otro escalón de lo mismo y, en las ACTIVAS,
+##     desbloquea `evolucion` (charco de lava, cadena doble...).
+##
+## Es @tool solo para que el Inspector muestre únicamente los campos del
+## tipo elegido.
 
 enum TipoRuna { ACTIVA, MODIFICADOR }
 enum Elemento { FUEGO, HIELO, RAYO, ARCANO }
+## Propiedad especial que desbloquea una ACTIVA al llegar a Nivel 3.
+enum Evolucion {
+	NINGUNA,
+	CHARCO_LAVA, ## Cada impacto deja un charco que quema (Chispa Ígnea).
+	CADENA_DOBLE, ## El rayo alcanza al doble de enemigos (Arco Voltaico).
+	NOVA_GLACIAL, ## Cada impacto congela a los enemigos cercanos (Fragmento Glacial).
+	PERFORACION_TOTAL, ## Atraviesa a todos los enemigos (Lanza Prismática).
+	ONDA_DOBLE, ## Emite una onda extra (Pulso Arcano).
+	COLAPSO, ## Al desaparecer implosiona con daño en área (Orbe Gravitatorio).
+}
+
+const NIVEL_MAXIMO: int = 3
+## Por cada nivel por encima del 1 (se componen: Nv.3 = x1.6 x1.6).
+const MULT_DANIO_POR_NIVEL: float = 1.6
+const MULT_COOLDOWN_POR_NIVEL: float = 0.9
+## MODIFICADOR: sus bonus se multiplican por 1 + 0.5 por nivel extra.
+const BONUS_MODIFICADOR_POR_NIVEL: float = 0.5
 
 const _PROPIEDADES_ACTIVA: Array = [
 	"elemento", "cooldown", "danio_base", "cantidad_proyectiles", "rebotes",
 	"perforacion", "velocidad_proyectil", "angulo_entre_proyectiles", "alcance",
 	"empuje", "escena_proyectil", "probabilidad_critico", "multiplicador_critico",
-	"bonus_critico_vs_afectados",
+	"bonus_critico_vs_afectados", "evolucion", "descripcion_evolucion",
 ]
 const _PROPIEDADES_MODIFICADOR: Array = [
 	"bonus_proyectiles", "bonus_danio_porcentaje", "bonus_rebotes",
@@ -37,8 +61,11 @@ const _PROPIEDADES_MODIFICADOR: Array = [
 @export var nombre: String = "Runa"
 @export_multiline var descripcion: String = ""
 @export var icono: Texture2D
-## Precio en la tienda entre oleadas.
+## Precio en la tienda entre oleadas (de una copia Nivel 1).
 @export var costo: int = 0
+## 1..3. Las instancias lo suben al fusionarse; en un .tres queda en 1
+## (salvo que un Núcleo quiera empezar con una runa ya mejorada).
+@export_range(1, 3) var nivel: int = 1
 
 @export_group("Activa")
 @export var elemento: Elemento = Elemento.FUEGO
@@ -60,6 +87,10 @@ const _PROPIEDADES_MODIFICADOR: Array = [
 @export var multiplicador_critico: float = 2.0
 ## Probabilidad de crítico EXTRA contra enemigos con Quemadura o Escarcha.
 @export_range(0.0, 1.0, 0.01) var bonus_critico_vs_afectados: float = 0.0
+## Propiedad especial al llegar a Nivel 3.
+@export var evolucion: Evolucion = Evolucion.NINGUNA
+## Texto para la UI, p. ej. "Cada impacto deja un charco de lava".
+@export var descripcion_evolucion: String = ""
 
 @export_group("Modificador")
 @export var bonus_proyectiles: int = 0
@@ -108,6 +139,63 @@ func get_nombre_elemento() -> String:
 	return String(Elemento.keys()[elemento]).capitalize()
 
 
+# --- Niveles y fusión --------------------------------------------------------
+
+## Copia independiente para usar en la partida (no toca el .tres).
+func instanciar() -> RunaData:
+	return duplicate() as RunaData
+
+
+## Dos runas son "la misma" si salen de la misma plantilla. Las instancias
+## pierden `resource_path` al duplicarse, así que se compara por nombre.
+func es_misma_runa(otra: RunaData) -> bool:
+	return otra != null and otra.tipo == tipo and otra.nombre == nombre
+
+
+func es_nivel_maximo() -> bool:
+	return nivel >= NIVEL_MAXIMO
+
+
+func puede_fusionarse_con(otra: RunaData) -> bool:
+	return otra != self and es_misma_runa(otra) and otra.nivel == nivel \
+			and not es_nivel_maximo()
+
+
+## La runa resultante de fusionar esta con una copia idéntica.
+func crear_nivel_superior() -> RunaData:
+	var nueva: RunaData = instanciar()
+	nueva.nivel = mini(nivel + 1, NIVEL_MAXIMO)
+	return nueva
+
+
+## true si es ACTIVA Nivel 3 con una evolución asignada.
+func esta_evolucionada() -> bool:
+	return es_activa() and nivel >= NIVEL_MAXIMO and evolucion != Evolucion.NINGUNA
+
+
+## Copias de Nivel 1 que representa (para el precio de venta): 1, 2 o 4.
+func get_copias_equivalentes() -> int:
+	return 1 << (nivel - 1)
+
+
+func get_danio_por_nivel() -> int:
+	return roundi(danio_base * pow(MULT_DANIO_POR_NIVEL, nivel - 1))
+
+
+func get_cooldown_por_nivel() -> float:
+	return cooldown * pow(MULT_COOLDOWN_POR_NIVEL, nivel - 1)
+
+
+## MODIFICADOR: 1.0 / 1.5 / 2.0 según el nivel.
+func get_factor_modificador() -> float:
+	return 1.0 + BONUS_MODIFICADOR_POR_NIVEL * (nivel - 1)
+
+
+## Bonus enteros escalados (+1 proyectil -> +2 en Nv.2 y Nv.3).
+func _escalar_entero(valor: int) -> int:
+	return roundi(valor * get_factor_modificador())
+
+
 # --- ACTIVA ----------------------------------------------------------------
 
 ## Estadísticas base, antes de modificadores. Solo para runas ACTIVA.
@@ -115,8 +203,9 @@ func crear_estadisticas() -> EstadisticasHechizo:
 	var stats := EstadisticasHechizo.new()
 	stats.elemento = elemento
 	stats.color = get_color()
-	stats.cooldown = cooldown
-	stats.danio_base = danio_base
+	stats.nivel = nivel
+	stats.cooldown = get_cooldown_por_nivel()
+	stats.danio_base = get_danio_por_nivel()
 	stats.cantidad_proyectiles = cantidad_proyectiles
 	stats.rebotes = rebotes
 	stats.perforacion = perforacion
@@ -127,6 +216,15 @@ func crear_estadisticas() -> EstadisticasHechizo:
 	stats.probabilidad_critico = probabilidad_critico
 	stats.multiplicador_critico = multiplicador_critico
 	stats.bonus_critico_vs_afectados = bonus_critico_vs_afectados
+	if esta_evolucionada():
+		stats.evolucion = evolucion
+		# Las evoluciones que son "solo números" se resuelven acá; las demás
+		# (charco, nova, colapso, cadena doble) las lee la escena del hechizo.
+		match evolucion:
+			Evolucion.PERFORACION_TOTAL:
+				stats.perforacion = 999
+			Evolucion.ONDA_DOBLE:
+				stats.cantidad_proyectiles += 1
 	return stats
 
 
@@ -169,13 +267,16 @@ func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo,
 # --- MODIFICADOR -----------------------------------------------------------
 
 ## Aplica los bonus de esta runa sobre las estadísticas de una ACTIVA.
+## Los bonus escalan con el nivel (x1.5 en Nv.2, x2 en Nv.3); el costo de
+## vida no, así mejorar Núcleo Inestable es pura ganancia.
 func aplicar_modificador(stats: EstadisticasHechizo) -> void:
-	stats.cantidad_proyectiles = maxi(stats.cantidad_proyectiles + bonus_proyectiles, 1)
-	stats.multiplicador_danio += bonus_danio_porcentaje
-	stats.rebotes = maxi(stats.rebotes + bonus_rebotes, 0)
-	stats.multiplicador_cooldown += bonus_cooldown_porcentaje
-	stats.bonus_danio_vs_afectados += bonus_danio_vs_afectados
-	stats.probabilidad_eco = clampf(stats.probabilidad_eco + probabilidad_eco, 0.0, 1.0)
+	var factor: float = get_factor_modificador()
+	stats.cantidad_proyectiles = maxi(stats.cantidad_proyectiles + _escalar_entero(bonus_proyectiles), 1)
+	stats.multiplicador_danio += bonus_danio_porcentaje * factor
+	stats.rebotes = maxi(stats.rebotes + _escalar_entero(bonus_rebotes), 0)
+	stats.multiplicador_cooldown += bonus_cooldown_porcentaje * factor
+	stats.bonus_danio_vs_afectados += bonus_danio_vs_afectados * factor
+	stats.probabilidad_eco = clampf(stats.probabilidad_eco + probabilidad_eco * factor, 0.0, 1.0)
 	stats.costo_vida_por_disparo += costo_vida_por_disparo
 	stats.modificadores_aplicados.append(self)
 

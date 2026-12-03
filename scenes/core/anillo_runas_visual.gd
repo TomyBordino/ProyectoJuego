@@ -5,6 +5,7 @@ extends Node2D
 ## - MODIFICADOR: círculo claro con su inicial y una línea hacia la ACTIVA
 ##   que potencia. Si no potencia a ninguna se ve apagado.
 ## - Vacía: contorno tenue.
+## - Nivel 2/3: aro de color Plata/Oro alrededor de la ranura.
 
 @export var gestor: GestorDeRunas
 @export var radio_anillo: float = 62.0
@@ -51,3 +52,9 @@ func _draw() -> void:
 			draw_circle(centro, radio_ranura, color_mod)
 			draw_string(fuente, centro + Vector2(-radio_ranura, 4.0), runa.nombre.left(1),
 					HORIZONTAL_ALIGNMENT_CENTER, radio_ranura * 2.0, 12, Color(0.1, 0.1, 0.15))
+
+		if runa != null and runa.nivel > 1:
+			var color_nivel: Color = NivelRunaUI.color_de_nivel(runa.nivel)
+			var brillo: float = 1.6 if runa.es_nivel_maximo() else 1.0
+			draw_arc(centro, radio_ranura + 3.0, 0.0, TAU, 24, Color(color_nivel.r * brillo,
+					color_nivel.g * brillo, color_nivel.b * brillo), 2.0)

@@ -6,15 +6,22 @@ extends CanvasLayer
 ## - Reroll con costo creciente (se reinicia en cada visita).
 ## - Barra del anillo + reserva: clic en una runa para seleccionarla y clic
 ##   en otra ranura para moverla/intercambiarla. "Vender" devuelve Esencia.
+## - FUSIÓN automática: dos runas idénticas del mismo nivel (en el anillo o
+##   en la reserva) se combinan en una del nivel siguiente (máx. 3). Si ya
+##   tenés una copia, podés comprar otra aunque la reserva esté llena.
 ##
 ## No guarda estado de la run: lee y escribe en EstadoPartida y
 ## GestorDeRunas, que recibe en configurar().
 
 signal siguiente_oleada_presionada
+## Tras cada fusión (útil para logros, estadísticas o tutoriales).
+signal runas_fusionadas(resultado: RunaData)
 
 enum Origen { NINGUNO, ANILLO, RESERVA }
 
 const ESCENA_TARJETA: PackedScene = preload("res://scenes/ui/tienda/tarjeta_runa.tscn")
+## Una ubicación es Vector2i(Origen, índice).
+const SIN_UBICACION: Vector2i = Vector2i(-1, -1)
 
 @export var runas_disponibles: Array[RunaData] = []
 @export var cantidad_ofertas: int = 3
@@ -40,6 +47,9 @@ var _sel_indice: int = -1
 var _tarjetas: Array[TarjetaRuna] = []
 var _ranuras_anillo: Array[RanuraUI] = []
 var _ranuras_reserva: Array[RanuraUI] = []
+## Ubicaciones fusionadas que esperan su destello tras el próximo refresco.
+var _destellos_pendientes: Array[Vector2i] = []
+var _sonido_fusion: AudioStreamPlayer
 
 @onready var _titulo: Label = %Titulo
 @onready var _esencia_label: Label = %EsenciaLabel
@@ -56,6 +66,11 @@ func _ready() -> void:
 	_boton_reroll.pressed.connect(_on_reroll_presionado)
 	_boton_vender.pressed.connect(_on_vender_presionado)
 	_boton_siguiente.pressed.connect(siguiente_oleada_presionada.emit)
+	_sonido_fusion = AudioStreamPlayer.new()
+	_sonido_fusion.stream = NivelRunaUI.get_sonido_fusion()
+	_sonido_fusion.volume_db = -6.0
+	_sonido_fusion.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_sonido_fusion)
 
 
 ## Llamar una vez desde Main antes de abrir la tienda.
@@ -80,6 +95,7 @@ func abrir(oleada_superada: int) -> void:
 	_deseleccionar()
 	_generar_ofertas()
 	show()
+	_resolver_fusiones() # Por si el kit inicial ya trae copias repetidas.
 	_refrescar()
 
 
@@ -88,8 +104,9 @@ func cerrar() -> void:
 	hide()
 
 
+## Una runa fusionada vale lo que las copias que la formaron (1, 2 o 4).
 func get_precio_venta(runa: RunaData) -> int:
-	return floori(runa.costo * porcentaje_venta)
+	return floori(runa.costo * runa.get_copias_equivalentes() * porcentaje_venta)
 
 
 # --- Ofertas ---------------------------------------------------------------
@@ -121,10 +138,18 @@ func _on_comprar_presionado(indice: int) -> void:
 		return
 	var runa: RunaData = _ofertas[indice]
 	var libre: int = _estado.indice_reserva_libre()
-	if libre == -1 or not _estado.gastar_esencia(get_precio_oferta(indice)):
+	var par: Vector2i = _buscar_par(runa)
+	if libre == -1 and par == SIN_UBICACION:
+		return
+	if not _estado.gastar_esencia(get_precio_oferta(indice)):
 		return
 	_ofertas[indice] = null
-	_estado.set_runa_reserva(libre, runa)
+	var nueva: RunaData = runa.instanciar() # Copia propia: el .tres no cambia.
+	if par != SIN_UBICACION:
+		_fusionar_en(par, nueva) # No ocupa lugar en la reserva.
+	else:
+		_estado.set_runa_reserva(libre, nueva)
+	_resolver_fusiones() # Cascada: Nv.2 + Nv.2 -> Nv.3.
 	_refrescar()
 
 
@@ -134,6 +159,91 @@ func _on_reroll_presionado() -> void:
 	_costo_reroll += incremento_costo_reroll
 	_generar_ofertas()
 	_refrescar()
+
+
+# --- Fusión ------------------------------------------------------------------
+
+## Fusiona todos los pares posibles hasta que no quede ninguno. El anillo
+## tiene prioridad: la runa resultante queda en la ranura de la copia que
+## estaba equipada (o en la primera de la reserva).
+func _resolver_fusiones() -> void:
+	var hubo_fusion: bool = true
+	while hubo_fusion:
+		hubo_fusion = _fusionar_primer_par()
+
+
+func _fusionar_primer_par() -> bool:
+	var ubicaciones: Array[Vector2i] = _get_ubicaciones_ocupadas()
+	for a: int in ubicaciones.size():
+		var runa_a: RunaData = _obtener_en(ubicaciones[a])
+		for b: int in range(a + 1, ubicaciones.size()):
+			var runa_b: RunaData = _obtener_en(ubicaciones[b])
+			if runa_a.puede_fusionarse_con(runa_b):
+				_poner(ubicaciones[b].x as Origen, ubicaciones[b].y, null)
+				_fusionar_en(ubicaciones[a], runa_b)
+				return true
+	return false
+
+
+## Sube de nivel la runa en `ubicacion`, consumiendo `consumida`.
+func _fusionar_en(ubicacion: Vector2i, consumida: RunaData) -> void:
+	var actual: RunaData = _obtener_en(ubicacion)
+	if actual == null or not actual.puede_fusionarse_con(consumida):
+		return
+	var resultado: RunaData = actual.crear_nivel_superior()
+	_poner(ubicacion.x as Origen, ubicacion.y, resultado)
+	if _sel_origen != Origen.NINGUNO:
+		_deseleccionar() # La selección pudo haber desaparecido.
+	_destellos_pendientes.append(ubicacion)
+	runas_fusionadas.emit(resultado)
+
+
+## Dónde está la copia con la que se fusionaría `runa` (o SIN_UBICACION).
+func _buscar_par(runa: RunaData) -> Vector2i:
+	if runa == null:
+		return SIN_UBICACION
+	for ubicacion: Vector2i in _get_ubicaciones_ocupadas():
+		if runa.puede_fusionarse_con(_obtener_en(ubicacion)):
+			return ubicacion
+	return SIN_UBICACION
+
+
+## Primero el anillo, después la reserva.
+func _get_ubicaciones_ocupadas() -> Array[Vector2i]:
+	var ubicaciones: Array[Vector2i] = []
+	for i: int in _gestor_runas.cantidad_ranuras:
+		if _gestor_runas.get_runa(i) != null:
+			ubicaciones.append(Vector2i(Origen.ANILLO, i))
+	for i: int in _estado.reserva.size():
+		if _estado.get_runa_reserva(i) != null:
+			ubicaciones.append(Vector2i(Origen.RESERVA, i))
+	return ubicaciones
+
+
+func _obtener_en(ubicacion: Vector2i) -> RunaData:
+	return _obtener(ubicacion.x as Origen, ubicacion.y)
+
+
+## Destello + texto flotante + sonido sobre cada ranura recién fusionada.
+## Se llama después de refrescar, cuando la ranura ya muestra el nivel nuevo.
+func _reproducir_destellos() -> void:
+	if _destellos_pendientes.is_empty():
+		return
+	for ubicacion: Vector2i in _destellos_pendientes:
+		var lista: Array[RanuraUI] = _ranuras_anillo if ubicacion.x == Origen.ANILLO \
+				else _ranuras_reserva
+		var runa: RunaData = _obtener_en(ubicacion)
+		if ubicacion.y >= lista.size() or runa == null:
+			continue
+		var ranura: RanuraUI = lista[ubicacion.y]
+		ranura.destellar()
+		var texto: String = "¡EVOLUCIÓN!" if runa.esta_evolucionada() \
+				else "¡FUSIÓN! Nv.%d" % runa.nivel
+		NivelRunaUI.mostrar_texto_flotante(self, ranura, texto,
+				NivelRunaUI.color_de_nivel(runa.nivel))
+	_sonido_fusion.pitch_scale = 1.0 if _destellos_pendientes.size() == 1 else 1.25
+	_sonido_fusion.play()
+	_destellos_pendientes.clear()
 
 
 # --- Anillo y reserva --------------------------------------------------------
@@ -245,8 +355,9 @@ func _refrescar() -> void:
 			_tarjetas[i].mostrar_comprada()
 		else:
 			var precio: int = get_precio_oferta(i)
-			_tarjetas[i].mostrar(runa, _estado.puede_pagar(precio), hay_espacio, precio,
-					_en_oferta[i])
+			var fusionable: bool = _buscar_par(runa) != SIN_UBICACION
+			_tarjetas[i].mostrar(runa, _estado.puede_pagar(precio), hay_espacio or fusionable,
+					precio, _en_oferta[i], fusionable)
 
 	for i: int in _ranuras_anillo.size():
 		_ranuras_anillo[i].mostrar(_gestor_runas.get_runa(i), _describir_ranura_anillo(i),
@@ -268,4 +379,7 @@ func _refrescar() -> void:
 				% seleccionada.nombre
 	else:
 		_info.text = "Clic en una runa para seleccionarla. Un MODIFICADOR potencia a la runa " \
-				+ "ACTIVA a su izquierda; la última ranura del anillo conecta con la primera."
+				+ "ACTIVA a su izquierda. Dos runas iguales del mismo nivel se FUSIONAN " \
+				+ "(Bronce → Plata → Oro)."
+
+	_reproducir_destellos()

@@ -88,7 +88,8 @@ func reconfigurar(cantidad: int, runas: Array[RunaData]) -> void:
 		arreglo.resize(cantidad_ranuras)
 	_cooldowns_restantes.fill(0.0)
 	for i: int in mini(runas.size(), cantidad_ranuras):
-		_ranuras[i] = runas[i]
+		# Instancia propia: el nivel de esta copia no afecta al .tres.
+		_ranuras[i] = runas[i].instanciar() if runas[i] != null else null
 	_recalcular_estadisticas()
 
 
