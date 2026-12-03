@@ -9,7 +9,7 @@ script = ExtResource("1_hud")
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 276.0
-offset_bottom = 96.0
+offset_bottom = 140.0
 
 [node name="HealthBar" type="ProgressBar" parent="TopLeft"]
 custom_minimum_size = Vector2(260, 20)
@@ -20,6 +20,15 @@ show_percentage = false
 [node name="HealthLabel" type="Label" parent="TopLeft"]
 layout_mode = 2
 text = "Núcleo: 100 / 100"
+
+[node name="OleadaLabel" type="Label" parent="TopLeft"]
+layout_mode = 2
+text = "Oleada 1  ·  0:30  ·  0/15"
+
+[node name="EsenciaLabel" type="Label" parent="TopLeft"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+text = "Esencia: 0"
 
 [node name="KillsLabel" type="Label" parent="TopLeft"]
 layout_mode = 2

@@ -5,8 +5,15 @@ extends CanvasLayer
 
 @onready var _health_bar: ProgressBar = $TopLeft/HealthBar
 @onready var _health_label: Label = $TopLeft/HealthLabel
+@onready var _oleada_label: Label = $TopLeft/OleadaLabel
+@onready var _esencia_label: Label = $TopLeft/EsenciaLabel
 @onready var _kills_label: Label = $TopLeft/KillsLabel
 @onready var _game_over_label: Label = $GameOverLabel
+
+var _oleada: int = 0
+var _segundos: int = 0
+var _eliminados: int = 0
+var _objetivo: int = 0
 
 
 func _ready() -> void:
@@ -23,5 +30,30 @@ func update_kills(kills: int) -> void:
 	_kills_label.text = "Enemigos destruidos: %d" % kills
 
 
+func update_esencia(esencia: int) -> void:
+	_esencia_label.text = "Esencia: %d" % esencia
+
+
+func update_oleada(numero: int) -> void:
+	_oleada = numero
+	_refrescar_oleada()
+
+
+func update_tiempo(segundos_restantes: int) -> void:
+	_segundos = segundos_restantes
+	_refrescar_oleada()
+
+
+func update_progreso(eliminados: int, objetivo: int) -> void:
+	_eliminados = eliminados
+	_objetivo = objetivo
+	_refrescar_oleada()
+
+
 func show_game_over() -> void:
 	_game_over_label.show()
+
+
+func _refrescar_oleada() -> void:
+	_oleada_label.text = "Oleada %d  ·  %d:%02d  ·  %d/%d" % [
+		_oleada, floori(_segundos / 60.0), _segundos % 60, _eliminados, _objetivo]

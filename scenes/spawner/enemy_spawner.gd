@@ -10,6 +10,10 @@ signal enemy_spawned(enemy: Enemy)
 @export var spawn_interval: float = 1.5
 @export var spawn_margin: float = 32.0 ## Distancia fuera de pantalla.
 
+## Escalado de dificultad; lo ajusta GestorDeOleadas al iniciar cada oleada.
+var multiplicador_vida: float = 1.0
+var multiplicador_velocidad: float = 1.0
+
 @onready var _spawn_timer: Timer = $SpawnTimer
 
 
@@ -26,9 +30,14 @@ func stop() -> void:
 	_spawn_timer.stop()
 
 
+func set_intervalo(segundos: float) -> void:
+	spawn_interval = segundos
+	_spawn_timer.wait_time = segundos
+
+
 func spawn_enemy() -> void:
 	var enemy := enemy_scene.instantiate() as Enemy
-	enemy.setup(_get_random_edge_position(), target)
+	enemy.setup(_get_random_edge_position(), target, multiplicador_vida, multiplicador_velocidad)
 	enemy_spawned.emit(enemy)
 
 

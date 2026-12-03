@@ -31,5 +31,12 @@ func heal(amount: int) -> void:
 	health_changed.emit(current_health, max_health)
 
 
+## Cambia la vida máxima (p. ej. escalado por oleada). Por defecto rellena.
+func set_max_health(value: int, refill: bool = true) -> void:
+	max_health = maxi(value, 1)
+	current_health = max_health if refill else mini(current_health, max_health)
+	health_changed.emit(current_health, max_health)
+
+
 func is_dead() -> bool:
 	return current_health <= 0

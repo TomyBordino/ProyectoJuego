@@ -1,6 +1,8 @@
 extends Node2D
 ## Orquestador de la partida: conecta las señales entre sistemas y es dueño
 ## de los contenedores de enemigos y proyectiles.
+##
+## Flujo: oleada → oleada_completada → tienda → "Siguiente Oleada" → oleada...
 ## Main usa process_mode = ALWAYS para leer el input de reinicio en pausa;
 ## los nodos de gameplay usan PAUSABLE.
 
@@ -8,7 +10,10 @@ extends Node2D
 @onready var _spawner: EnemySpawner = $EnemySpawner
 @onready var _enemies: Node2D = $Enemies
 @onready var _projectiles: Node2D = $Projectiles
+@onready var _oleadas: GestorDeOleadas = $GestorDeOleadas
+@onready var _estado: EstadoPartida = $EstadoPartida
 @onready var _hud: HUD = $HUD
+@onready var _tienda: TiendaUI = $TiendaUI
 
 var _kills: int = 0
 var _is_game_over: bool = false
@@ -22,9 +27,22 @@ func _ready() -> void:
 	_core.runas.proyectil_creado.connect(_on_projectile_spawned)
 	_spawner.enemy_spawned.connect(_on_enemy_spawned)
 
+	_estado.esencia_cambiada.connect(_hud.update_esencia)
+
+	_oleadas.oleada_iniciada.connect(_hud.update_oleada)
+	_oleadas.tiempo_actualizado.connect(_hud.update_tiempo)
+	_oleadas.progreso_actualizado.connect(_hud.update_progreso)
+	_oleadas.oleada_completada.connect(_on_oleada_completada)
+
+	_tienda.configurar(_estado, _core.runas)
+	_tienda.siguiente_oleada_presionada.connect(_on_siguiente_oleada_presionada)
+	_tienda.cerrar()
+
 	_hud.update_health(_core.health.current_health, _core.health.max_health)
 	_hud.update_kills(_kills)
-	_spawner.start()
+	_hud.update_esencia(_estado.esencia)
+
+	_oleadas.iniciar_siguiente_oleada()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,14 +60,26 @@ func _on_projectile_spawned(projectile: Node2D) -> void:
 	_projectiles.add_child(projectile)
 
 
-func _on_enemy_died(_enemy: Enemy, killed_by_player: bool) -> void:
-	if killed_by_player:
-		_kills += 1
-		_hud.update_kills(_kills)
+func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
+	if not killed_by_player:
+		return
+	_kills += 1
+	_hud.update_kills(_kills)
+	_estado.agregar_esencia(enemy.recompensa_esencia)
+
+
+func _on_oleada_completada(numero: int, recompensa: int) -> void:
+	_estado.agregar_esencia(recompensa)
+	_tienda.abrir(numero)
+
+
+func _on_siguiente_oleada_presionada() -> void:
+	_tienda.cerrar()
+	_oleadas.iniciar_siguiente_oleada()
 
 
 func _on_core_destroyed() -> void:
 	_is_game_over = true
-	_spawner.stop()
+	_oleadas.detener()
 	_hud.show_game_over()
 	get_tree().paused = true

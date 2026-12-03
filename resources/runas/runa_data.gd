@@ -74,6 +74,10 @@ func get_color() -> Color:
 	return Color.WHITE
 
 
+func get_nombre_elemento() -> String:
+	return String(Elemento.keys()[elemento]).capitalize()
+
+
 # --- ACTIVA ----------------------------------------------------------------
 
 ## Estadísticas base, antes de modificadores. Solo para runas ACTIVA.

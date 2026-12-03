@@ -1,0 +1,121 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/tienda/tienda_ui.gd" id="1_tienda"]
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="2_runa_data"]
+[ext_resource type="Resource" path="res://resources/runas/bola_de_fuego.tres" id="3_fuego"]
+[ext_resource type="Resource" path="res://resources/runas/fragmento_de_hielo.tres" id="4_hielo"]
+[ext_resource type="Resource" path="res://resources/runas/chispa.tres" id="5_rayo"]
+[ext_resource type="Resource" path="res://resources/runas/mod_division.tres" id="6_division"]
+[ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="7_potencia"]
+[ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="8_rebote"]
+
+[node name="TiendaUI" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_tienda")
+runas_disponibles = Array[ExtResource("2_runa_data")]([ExtResource("3_fuego"), ExtResource("4_hielo"), ExtResource("5_rayo"), ExtResource("6_division"), ExtResource("7_potencia"), ExtResource("8_rebote")])
+
+[node name="Fondo" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.03, 0.07, 0.94)
+
+[node name="Margen" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 20
+
+[node name="Contenido" type="VBoxContainer" parent="Margen"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Cabecera" type="HBoxContainer" parent="Margen/Contenido"]
+layout_mode = 2
+
+[node name="Titulo" type="Label" parent="Margen/Contenido/Cabecera"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 30
+text = "Oleada 1 superada"
+
+[node name="EsenciaLabel" type="Label" parent="Margen/Contenido/Cabecera"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_font_sizes/font_size = 26
+text = "Esencia: 0"
+
+[node name="Tarjetas" type="HBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Separador" type="HSeparator" parent="Margen/Contenido"]
+layout_mode = 2
+
+[node name="AnilloTitulo" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+text = "Anillo del Núcleo"
+
+[node name="Anillo" type="HBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+
+[node name="ReservaTitulo" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+text = "Reserva"
+
+[node name="Reserva" type="HBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+
+[node name="Info" type="Label" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.7, 0.8, 1)
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Espaciador" type="Control" parent="Margen/Contenido"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Pie" type="HBoxContainer" parent="Margen/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BotonReroll" type="Button" parent="Margen/Contenido/Pie"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 48)
+layout_mode = 2
+text = "Reroll (5)"
+
+[node name="BotonVender" type="Button" parent="Margen/Contenido/Pie"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 48)
+layout_mode = 2
+disabled = true
+text = "Vender"
+
+[node name="EspaciadorPie" type="Control" parent="Margen/Contenido/Pie"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BotonSiguiente" type="Button" parent="Margen/Contenido/Pie"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Siguiente Oleada ►"

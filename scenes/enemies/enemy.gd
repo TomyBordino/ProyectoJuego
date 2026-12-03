@@ -9,22 +9,31 @@ signal died(enemy: Enemy, killed_by_player: bool)
 @export var contact_damage: int = 10
 @export var radius: float = 14.0
 @export var color: Color = Color(0.9, 0.2, 0.2)
+## Esencia que recibe el jugador al destruirlo.
+@export var recompensa_esencia: int = 3
 
 var _target: Node2D = null
 var _start_position: Vector2 = Vector2.ZERO
 var _dying: bool = false
+var _multiplicador_vida: float = 1.0
+var _multiplicador_velocidad: float = 1.0
 
 @onready var _health: HealthComponent = $HealthComponent
 
 
-func setup(start_position: Vector2, target: Node2D) -> void:
+func setup(start_position: Vector2, target: Node2D,
+		multiplicador_vida: float = 1.0, multiplicador_velocidad: float = 1.0) -> void:
 	_start_position = start_position
 	_target = target
+	_multiplicador_vida = multiplicador_vida
+	_multiplicador_velocidad = multiplicador_velocidad
 
 
 func _ready() -> void:
 	global_position = _start_position
 	add_to_group(&"enemies")
+	speed *= _multiplicador_velocidad
+	_health.set_max_health(roundi(_health.max_health * _multiplicador_vida))
 	_health.died.connect(_on_health_died)
 	body_entered.connect(_on_body_entered)
 

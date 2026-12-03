@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/tienda/tarjeta_runa.gd" id="1_tarjeta"]
+
+[node name="TarjetaRuna" type="PanelContainer"]
+custom_minimum_size = Vector2(240, 190)
+script = ExtResource("1_tarjeta")
+
+[node name="Margen" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Contenido" type="VBoxContainer" parent="Margen"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Nombre" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Runa"
+
+[node name="Tipo" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.65, 0.75, 1)
+text = "Activa"
+
+[node name="Descripcion" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
+text = "Descripción"
+
+[node name="Stats" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.85, 0.6, 1)
+text = "Stats"
+
+[node name="BotonComprar" type="Button" parent="Margen/Contenido"]
+layout_mode = 2
+text = "Comprar"
