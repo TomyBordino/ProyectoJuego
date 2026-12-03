@@ -7,6 +7,10 @@
 [ext_resource type="Resource" path="res://resources/runas/bola_de_fuego.tres" id="5_fuego"]
 [ext_resource type="Resource" path="res://resources/runas/fragmento_de_hielo.tres" id="6_hielo"]
 [ext_resource type="Resource" path="res://resources/runas/chispa.tres" id="7_rayo"]
+[ext_resource type="Resource" path="res://resources/runas/mod_division.tres" id="8_division"]
+[ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="9_potencia"]
+[ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="10_rebote"]
+[ext_resource type="Script" path="res://scenes/core/anillo_runas_visual.gd" id="11_anillo"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_core"]
 radius = 32.0
@@ -23,4 +27,9 @@ script = ExtResource("2_health")
 max_health = 100
 
 [node name="GestorDeRunas" parent="." instance=ExtResource("3_gestor")]
-runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_fuego"), ExtResource("6_hielo"), ExtResource("7_rayo")])
+cantidad_ranuras = 6
+runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_fuego"), ExtResource("8_division"), ExtResource("9_potencia"), ExtResource("7_rayo"), ExtResource("10_rebote"), ExtResource("6_hielo")])
+
+[node name="AnilloRunasVisual" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
+script = ExtResource("11_anillo")
+gestor = NodePath("../GestorDeRunas")

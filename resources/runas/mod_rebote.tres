@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+
+[resource]
+script = ExtResource("1_runa")
+tipo = 1
+nombre = "Rebote"
+descripcion = "Los proyectiles de la runa activa a su izquierda rebotan +1 vez."
+costo = 80
+bonus_rebotes = 1

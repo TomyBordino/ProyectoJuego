@@ -1,0 +1,50 @@
+class_name AnilloRunasVisual
+extends Node2D
+## Dibuja el anillo de ranuras alrededor del Núcleo (placeholder sin assets):
+## - ACTIVA: color del elemento; se "llena" a medida que recarga.
+## - MODIFICADOR: círculo claro con su inicial y una línea hacia la ACTIVA
+##   que potencia. Si no potencia a ninguna se ve apagado.
+## - Vacía: contorno tenue.
+
+@export var gestor: GestorDeRunas
+@export var radio_anillo: float = 62.0
+@export var radio_ranura: float = 11.0
+
+
+func _process(_delta: float) -> void:
+	queue_redraw() # Barato: solo unos círculos. Necesario para el cooldown.
+
+
+func get_posicion_ranura(ranura: int) -> Vector2:
+	var angulo: float = -PI * 0.5 + TAU * ranura / gestor.cantidad_ranuras
+	return Vector2.from_angle(angulo) * radio_anillo
+
+
+func _draw() -> void:
+	if gestor == null:
+		return
+
+	# Vínculos primero, para que queden debajo de las ranuras.
+	for i: int in gestor.cantidad_ranuras:
+		var destino: int = gestor.get_ranura_potenciada(i)
+		if destino != -1:
+			draw_line(get_posicion_ranura(i), get_posicion_ranura(destino),
+					Color(1.0, 1.0, 1.0, 0.45), 2.0)
+
+	var fuente: Font = ThemeDB.fallback_font
+	for i: int in gestor.cantidad_ranuras:
+		var centro: Vector2 = get_posicion_ranura(i)
+		var runa: RunaData = gestor.get_runa(i)
+
+		if runa == null:
+			draw_arc(centro, radio_ranura, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.2), 1.5)
+		elif runa.es_activa():
+			var color_runa: Color = runa.get_color()
+			draw_circle(centro, radio_ranura, color_runa.darkened(0.65))
+			draw_circle(centro, radio_ranura * gestor.get_progreso_cooldown(i), color_runa)
+		else:
+			var vinculado: bool = gestor.get_ranura_potenciada(i) != -1
+			var color_mod: Color = runa.get_color() if vinculado else Color(0.4, 0.4, 0.45)
+			draw_circle(centro, radio_ranura, color_mod)
+			draw_string(fuente, centro + Vector2(-radio_ranura, 4.0), runa.nombre.left(1),
+					HORIZONTAL_ALIGNMENT_CENTER, radio_ranura * 2.0, 12, Color(0.1, 0.1, 0.15))

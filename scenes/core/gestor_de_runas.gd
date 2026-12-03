@@ -1,21 +1,35 @@
 class_name GestorDeRunas
 extends Node2D
-## Gestiona las ranuras de runas del Núcleo y lanza automáticamente cada
-## runa equipada cuando su cooldown termina y hay un enemigo en rango.
+## Gestiona el anillo de ranuras del Núcleo.
 ##
-## No agrega nada a la escena: entrega los proyectiles por la señal
-## `proyectil_creado` y Main decide dónde ponerlos.
+## Las ranuras forman un anillo: la ranura 0 está arriba y los índices
+## avanzan en sentido horario. La "izquierda" de una ranura es la anterior
+## (i - 1, con vuelta). Un MODIFICADOR potencia a la ACTIVA de su izquierda;
+## si `encadenar_modificadores` está activo, varios modificadores seguidos
+## apilan sus bonus sobre la misma ACTIVA:
+##
+##   [Bola de Fuego] → [+1 proyectil] → [+25% daño] → [Chispa] → ...
+##
+## Una ranura vacía o una ACTIVA cortan la cadena.
 
 signal runa_equipada(ranura: int, runa: RunaData)
 signal runa_desequipada(ranura: int, runa: RunaData)
 signal runa_lanzada(ranura: int, runa: RunaData, objetivo: Node2D)
 signal proyectil_creado(proyectil: Node2D)
+## Se emite cada vez que cambia el anillo (útil para refrescar la UI).
+signal estadisticas_recalculadas
 
-@export_range(1, 8) var cantidad_ranuras: int = 3
+@export_range(1, 12) var cantidad_ranuras: int = 6
+## Puede contener huecos vacíos (<empty>) para dejar ranuras libres.
 @export var runas_iniciales: Array[RunaData] = []
 @export var rango: float = 300.0
+## true: varios modificadores seguidos se apilan sobre la misma ACTIVA.
+## false: solo cuenta el modificador inmediatamente a la derecha de la ACTIVA.
+@export var encadenar_modificadores: bool = true
 
 var _ranuras: Array[RunaData] = []
+var _estadisticas: Array[EstadisticasHechizo] = [] ## Solo en ranuras ACTIVA.
+var _ranura_potenciada: Array[int] = [] ## Por modificador: índice de su ACTIVA o -1.
 var _cooldowns_restantes: Array[float] = []
 var _activo: bool = true
 
@@ -29,12 +43,14 @@ func _ready() -> void:
 	_forma_deteccion.shape = forma
 
 	_ranuras.resize(cantidad_ranuras)
+	_estadisticas.resize(cantidad_ranuras)
+	_ranura_potenciada.resize(cantidad_ranuras)
 	_cooldowns_restantes.resize(cantidad_ranuras)
 	_cooldowns_restantes.fill(0.0)
 
 	for i: int in mini(runas_iniciales.size(), cantidad_ranuras):
-		if runas_iniciales[i] != null:
-			equipar_runa(runas_iniciales[i], i)
+		_ranuras[i] = runas_iniciales[i]
+	_recalcular_estadisticas()
 
 
 func _physics_process(delta: float) -> void:
@@ -45,40 +61,38 @@ func _physics_process(delta: float) -> void:
 	var objetivo_buscado: bool = false
 
 	for i: int in cantidad_ranuras:
-		var runa: RunaData = _ranuras[i]
-		if runa == null:
-			continue
+		var stats: EstadisticasHechizo = _estadisticas[i]
+		if stats == null:
+			continue # Vacía o modificador: no dispara.
 
 		_cooldowns_restantes[i] = maxf(_cooldowns_restantes[i] - delta, 0.0)
 		if _cooldowns_restantes[i] > 0.0:
 			continue
 
-		# Se busca objetivo una sola vez por frame, y solo si alguna runa está lista.
 		if not objetivo_buscado:
 			objetivo = buscar_objetivo_mas_cercano()
 			objetivo_buscado = true
 		if objetivo == null:
 			return # Nadie en rango: las runas listas esperan cargadas.
 
-		_lanzar(i, runa, objetivo)
+		_lanzar(i, objetivo)
 
 
 # --- API pública -----------------------------------------------------------
 
-## Equipa `runa` en `ranura`, reemplazando la que hubiera. Devuelve false si
-## la ranura no existe.
 func equipar_runa(runa: RunaData, ranura: int) -> bool:
 	if runa == null or not _es_ranura_valida(ranura):
 		return false
-	if _ranuras[ranura] != null:
-		desequipar_runa(ranura)
+	var anterior: RunaData = _ranuras[ranura]
+	if anterior != null:
+		runa_desequipada.emit(ranura, anterior)
 	_ranuras[ranura] = runa
 	_cooldowns_restantes[ranura] = 0.0
+	_recalcular_estadisticas()
 	runa_equipada.emit(ranura, runa)
 	return true
 
 
-## Equipa en la primera ranura libre. Devuelve el índice usado o -1 si no hay.
 func equipar_en_ranura_libre(runa: RunaData) -> int:
 	var libre: int = _ranuras.find(null)
 	if libre != -1:
@@ -86,15 +100,27 @@ func equipar_en_ranura_libre(runa: RunaData) -> int:
 	return libre
 
 
-## Quita la runa de `ranura` y la devuelve (null si estaba vacía).
 func desequipar_runa(ranura: int) -> RunaData:
 	if not _es_ranura_valida(ranura) or _ranuras[ranura] == null:
 		return null
 	var runa: RunaData = _ranuras[ranura]
 	_ranuras[ranura] = null
-	_cooldowns_restantes[ranura] = 0.0
+	_recalcular_estadisticas()
 	runa_desequipada.emit(ranura, runa)
 	return runa
+
+
+## Mueve runas dentro del anillo: la base de la decisión estratégica.
+func intercambiar_ranuras(a: int, b: int) -> void:
+	if not _es_ranura_valida(a) or not _es_ranura_valida(b) or a == b:
+		return
+	var temporal: RunaData = _ranuras[a]
+	_ranuras[a] = _ranuras[b]
+	_ranuras[b] = temporal
+	var cooldown_temporal: float = _cooldowns_restantes[a]
+	_cooldowns_restantes[a] = _cooldowns_restantes[b]
+	_cooldowns_restantes[b] = cooldown_temporal
+	_recalcular_estadisticas()
 
 
 func get_runa(ranura: int) -> RunaData:
@@ -107,12 +133,23 @@ func get_runas_equipadas() -> Array[RunaData]:
 	return equipadas
 
 
-## 0.0 = recién lanzada, 1.0 = lista. Útil para la UI de ranuras.
+## Estadísticas finales (con modificadores) de una ACTIVA, o null.
+func get_estadisticas(ranura: int) -> EstadisticasHechizo:
+	return _estadisticas[ranura] if _es_ranura_valida(ranura) else null
+
+
+## Para un MODIFICADOR: índice de la ACTIVA que potencia, o -1 si no
+## potencia a ninguna (está "desperdiciado").
+func get_ranura_potenciada(ranura: int) -> int:
+	return _ranura_potenciada[ranura] if _es_ranura_valida(ranura) else -1
+
+
+## 0.0 = recién lanzada, 1.0 = lista.
 func get_progreso_cooldown(ranura: int) -> float:
-	var runa: RunaData = get_runa(ranura)
-	if runa == null or runa.cooldown <= 0.0:
+	var stats: EstadisticasHechizo = get_estadisticas(ranura)
+	if stats == null or stats.cooldown <= 0.0:
 		return 1.0
-	return 1.0 - (_cooldowns_restantes[ranura] / runa.cooldown)
+	return 1.0 - (_cooldowns_restantes[ranura] / stats.cooldown)
 
 
 func set_activo(activo: bool) -> void:
@@ -135,11 +172,45 @@ func buscar_objetivo_mas_cercano() -> Enemy:
 
 # --- Interno ---------------------------------------------------------------
 
-func _lanzar(ranura: int, runa: RunaData, objetivo: Enemy) -> void:
-	for nodo: Node2D in runa.lanzar(global_position, objetivo):
+func _recalcular_estadisticas() -> void:
+	_estadisticas.fill(null)
+	_ranura_potenciada.fill(-1)
+
+	for i: int in cantidad_ranuras:
+		var runa: RunaData = _ranuras[i]
+		if runa == null or not runa.es_activa():
+			continue
+
+		var stats: EstadisticasHechizo = runa.crear_estadisticas()
+		# Recorre hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
+		var j: int = _siguiente(i)
+		while j != i:
+			var vecina: RunaData = _ranuras[j]
+			if vecina == null or not vecina.es_modificador():
+				break
+			vecina.aplicar_modificador(stats)
+			_ranura_potenciada[j] = i
+			if not encadenar_modificadores:
+				break
+			j = _siguiente(j)
+
+		_estadisticas[i] = stats
+		_cooldowns_restantes[i] = minf(_cooldowns_restantes[i], stats.cooldown)
+
+	estadisticas_recalculadas.emit()
+
+
+func _lanzar(ranura: int, objetivo: Enemy) -> void:
+	var runa: RunaData = _ranuras[ranura]
+	var stats: EstadisticasHechizo = _estadisticas[ranura]
+	for nodo: Node2D in runa.lanzar(global_position, objetivo, stats):
 		proyectil_creado.emit(nodo)
-	_cooldowns_restantes[ranura] = runa.cooldown
+	_cooldowns_restantes[ranura] = stats.cooldown
 	runa_lanzada.emit(ranura, runa, objetivo)
+
+
+func _siguiente(ranura: int) -> int:
+	return (ranura + 1) % cantidad_ranuras
 
 
 func _es_ranura_valida(ranura: int) -> bool:
