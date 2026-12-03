@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/menu/menu_principal.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scenes/menu/selector_nucleos.gd" id="2_selector"]
+[ext_resource type="Script" path="res://scenes/menu/santuario_arcano.gd" id="3_santuario"]
+
+[node name="MenuPrincipal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Fondo" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.09, 1)
+
+[node name="Margen" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 60
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 60
+theme_override_constants/margin_bottom = 40
+
+[node name="Contenido" type="VBoxContainer" parent="Margen"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Titulo" type="Label" parent="Margen/Contenido"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 56
+text = "CORE DEFENSE"
+horizontal_alignment = 1
+
+[node name="Info" type="Label" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.65, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "Fragmentos Arcanos: 0"
+horizontal_alignment = 1
+
+[node name="PanelPrincipal" type="VBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 6
+theme_override_constants/separation = 14
+
+[node name="BotonJugar" type="Button" parent="Margen/Contenido/PanelPrincipal"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Jugar"
+
+[node name="BotonSantuario" type="Button" parent="Margen/Contenido/PanelPrincipal"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Santuario Arcano"
+
+[node name="BotonSalir" type="Button" parent="Margen/Contenido/PanelPrincipal"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 48)
+layout_mode = 2
+text = "Salir"
+
+[node name="SelectorNucleos" type="VBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+script = ExtResource("2_selector")
+
+[node name="Subtitulo" type="Label" parent="Margen/Contenido/SelectorNucleos"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "Elegí tu Núcleo"
+horizontal_alignment = 1
+
+[node name="Tarjetas" type="HBoxContainer" parent="Margen/Contenido/SelectorNucleos"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="BotonVolver" type="Button" parent="Margen/Contenido/SelectorNucleos"]
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Volver"
+
+[node name="SantuarioArcano" type="VBoxContainer" parent="Margen/Contenido"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+script = ExtResource("3_santuario")
+
+[node name="Subtitulo" type="Label" parent="Margen/Contenido/SantuarioArcano"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "Santuario Arcano  ·  se guarda automáticamente"
+horizontal_alignment = 1
+
+[node name="Filas" type="VBoxContainer" parent="Margen/Contenido/SantuarioArcano"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BotonVolver" type="Button" parent="Margen/Contenido/SantuarioArcano"]
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Volver"

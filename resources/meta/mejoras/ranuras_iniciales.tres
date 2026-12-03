@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MejoraPermanenteData" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/mejora_permanente_data.gd" id="1_mejora"]
+
+[resource]
+script = ExtResource("1_mejora")
+id = &"ranuras_iniciales"
+nombre = "Anillo Expandido"
+descripcion = "Más ranuras en el anillo del Núcleo (base: 4)."
+nivel_maximo = 2
+costo_base = 60
+crecimiento_costo = 2.0
+valor_por_nivel = 1.0
+formato_valor = "+%d ranuras"
+escala_visual = 1.0

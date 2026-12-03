@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MejoraPermanenteData" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/mejora_permanente_data.gd" id="1_mejora"]
+
+[resource]
+script = ExtResource("1_mejora")
+id = &"suerte_tienda"
+nombre = "Favor del Mercader"
+descripcion = "Probabilidad de que cada oferta de la tienda salga a mitad de precio."
+nivel_maximo = 5
+costo_base = 25
+crecimiento_costo = 1.5
+valor_por_nivel = 0.08
+formato_valor = "+%d%% ofertas"
+escala_visual = 100.0

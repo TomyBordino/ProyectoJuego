@@ -40,6 +40,9 @@ var _forma: CircleShape2D
 ## (Núcleo Inestable); devuelve false si no puede pagar.
 var pago_vida: Callable
 
+## Bonus de daño por elemento del Núcleo elegido {RunaData.Elemento: 0.2}.
+var _bonus_por_elemento: Dictionary = {}
+
 @onready var _area_deteccion: Area2D = $AreaDeteccion
 @onready var _forma_deteccion: CollisionShape2D = $AreaDeteccion/CollisionShape2D
 
@@ -48,16 +51,7 @@ func _ready() -> void:
 	_forma = CircleShape2D.new()
 	_forma.radius = rango
 	_forma_deteccion.shape = _forma
-
-	_ranuras.resize(cantidad_ranuras)
-	_estadisticas.resize(cantidad_ranuras)
-	_ranura_potenciada.resize(cantidad_ranuras)
-	_cooldowns_restantes.resize(cantidad_ranuras)
-	_cooldowns_restantes.fill(0.0)
-
-	for i: int in mini(runas_iniciales.size(), cantidad_ranuras):
-		_ranuras[i] = runas_iniciales[i]
-	_recalcular_estadisticas()
+	reconfigurar(cantidad_ranuras, runas_iniciales)
 
 
 func _physics_process(delta: float) -> void:
@@ -82,6 +76,24 @@ func _physics_process(delta: float) -> void:
 
 
 # --- API pública -----------------------------------------------------------
+
+## Reinicia el anillo con otra cantidad de ranuras y otras runas (meta-
+## progresión: núcleo elegido + mejora "Anillo Expandido").
+func reconfigurar(cantidad: int, runas: Array[RunaData]) -> void:
+	cantidad_ranuras = clampi(cantidad, 1, 12)
+	for arreglo: Array in [_ranuras, _estadisticas, _ranura_potenciada, _cooldowns_restantes]:
+		arreglo.clear()
+		arreglo.resize(cantidad_ranuras)
+	_cooldowns_restantes.fill(0.0)
+	for i: int in mini(runas.size(), cantidad_ranuras):
+		_ranuras[i] = runas[i]
+	_recalcular_estadisticas()
+
+
+func set_bonus_por_elemento(bonus: Dictionary) -> void:
+	_bonus_por_elemento = bonus
+	_recalcular_estadisticas()
+
 
 func equipar_runa(runa: RunaData, ranura: int) -> bool:
 	if runa == null or not _es_ranura_valida(ranura):
@@ -196,6 +208,7 @@ func _recalcular_estadisticas() -> void:
 			continue
 
 		var stats: EstadisticasHechizo = runa.crear_estadisticas()
+		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.elemento), 0.0))
 		# Recorre hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
 		var j: int = _siguiente(i)
 		while j != i:

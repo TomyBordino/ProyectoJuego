@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NucleoData" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/nucleo_data.gd" id="1_nucleo"]
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="2_runa_data"]
+[ext_resource type="Resource" path="res://resources/runas/activas/chispa_ignea.tres" id="3_runa"]
+
+[resource]
+script = ExtResource("1_nucleo")
+id = &"igneo"
+nombre = "Núcleo Ígneo"
+descripcion = "Arde con furia: todo el fuego pega más fuerte, pero es más frágil."
+color = Color(1, 0.45, 0.15, 1)
+vida_base = 90
+bonus_fuego = 0.2
+runas_iniciales = Array[ExtResource("2_runa_data")]([ExtResource("3_runa"), null, ExtResource("3_runa"), null])
+desbloqueado_por_defecto = true
+costo_desbloqueo = 0

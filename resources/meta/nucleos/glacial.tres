@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="NucleoData" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/nucleo_data.gd" id="1_nucleo"]
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="2_runa_data"]
+[ext_resource type="Resource" path="res://resources/runas/activas/fragmento_glacial.tres" id="3_runa"]
+[ext_resource type="Resource" path="res://resources/runas/activas/arco_voltaico.tres" id="4_runa"]
+
+[resource]
+script = ExtResource("1_nucleo")
+id = &"glacial"
+nombre = "Núcleo Glacial"
+descripcion = "Resistente y frío. Potencia el hielo y arranca listo para Sobrecargas."
+color = Color(0.55, 0.8, 1, 1)
+vida_base = 110
+bonus_hielo = 0.2
+runas_iniciales = Array[ExtResource("2_runa_data")]([ExtResource("3_runa"), null, ExtResource("4_runa"), null])
+desbloqueado_por_defecto = false
+costo_desbloqueo = 100

@@ -5,6 +5,9 @@ extends Node2D
 ## Flujo: oleada → oleada_completada → tienda → "Siguiente Oleada" → oleada...
 ## Main usa process_mode = ALWAYS para leer el input de reinicio en pausa;
 ## los nodos de gameplay usan PAUSABLE.
+##
+## Meta-progresión: al iniciar lee de SaveManager el núcleo elegido y las
+## mejoras permanentes; al perder registra los Fragmentos Arcanos ganados.
 
 @onready var _core: Core = $Core
 @onready var _spawner: EnemySpawner = $EnemySpawner
@@ -15,6 +18,10 @@ extends Node2D
 @onready var _hud: HUD = $HUD
 @onready var _tienda: TiendaUI = $TiendaUI
 @onready var _camara: CamaraPrincipal = $Camara
+
+const ESCENA_MENU: String = "res://scenes/menu/menu_principal.tscn"
+## Ranuras del anillo sin la mejora "Anillo Expandido".
+const RANURAS_BASE: int = 4
 
 var _kills: int = 0
 var _is_game_over: bool = false
@@ -38,6 +45,8 @@ func _ready() -> void:
 	_oleadas.progreso_actualizado.connect(_hud.update_progreso)
 	_oleadas.oleada_completada.connect(_on_oleada_completada)
 
+	_aplicar_meta_progresion() # Antes de configurar la tienda: define las ranuras.
+
 	_tienda.configurar(_estado, _core.runas)
 	_tienda.siguiente_oleada_presionada.connect(_on_siguiente_oleada_presionada)
 	_tienda.cerrar()
@@ -49,10 +58,25 @@ func _ready() -> void:
 	_oleadas.iniciar_siguiente_oleada()
 
 
+func _aplicar_meta_progresion() -> void:
+	var nucleo: NucleoData = SaveManager.get_nucleo_seleccionado()
+	var vida_extra: int = roundi(SaveManager.get_valor_mejora(SaveManager.MEJORA_VIDA))
+	var ranuras: int = RANURAS_BASE + roundi(SaveManager.get_valor_mejora(SaveManager.MEJORA_RANURAS))
+	_core.aplicar_nucleo(nucleo, vida_extra, ranuras)
+
+	_estado.agregar_esencia(roundi(SaveManager.get_valor_mejora(SaveManager.MEJORA_ESENCIA)))
+	_tienda.probabilidad_oferta = SaveManager.get_valor_mejora(SaveManager.MEJORA_SUERTE)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_game_over and event.is_action_pressed(&"ui_accept"):
+	if not _is_game_over:
+		return
+	if event.is_action_pressed(&"ui_accept"):
 		get_tree().paused = false
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed(&"ui_cancel"):
+		get_tree().paused = false
+		get_tree().change_scene_to_file(ESCENA_MENU)
 
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
@@ -92,5 +116,6 @@ func _on_core_destroyed() -> void:
 	_camara.sacudir_camara(22.0, 0.7) # La cámara procesa siempre: tiembla en pausa.
 	_is_game_over = true
 	_oleadas.detener()
-	_hud.show_game_over()
+	var oleada: int = _oleadas.numero_oleada
+	_hud.show_game_over(oleada, SaveManager.registrar_fin_partida(oleada))
 	get_tree().paused = true

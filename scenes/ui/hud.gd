@@ -50,7 +50,10 @@ func update_progreso(eliminados: int, objetivo: int) -> void:
 	_refrescar_oleada()
 
 
-func show_game_over() -> void:
+func show_game_over(oleada_alcanzada: int = 0, fragmentos_ganados: int = 0) -> void:
+	_game_over_label.text = ("EL NÚCLEO HA CAÍDO\n"
+			+ "Oleada alcanzada: %d   ·   +%d Fragmentos Arcanos\n\n" % [oleada_alcanzada, fragmentos_ganados]
+			+ "Enter: reintentar   ·   Esc: menú principal")
 	_game_over_label.show()
 
 

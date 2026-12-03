@@ -16,18 +16,24 @@ func _ready() -> void:
 	_boton_comprar.pressed.connect(comprar_presionado.emit)
 
 
-func mostrar(runa: RunaData, puede_pagar: bool, hay_espacio: bool) -> void:
+func mostrar(runa: RunaData, puede_pagar: bool, hay_espacio: bool, precio: int = -1,
+		en_oferta: bool = false) -> void:
+	if precio < 0:
+		precio = runa.costo
 	modulate = Color.WHITE
 	_nombre.text = runa.nombre
 	_nombre.add_theme_color_override(&"font_color", runa.get_color())
 	_tipo.text = ("Activa · %s" % runa.get_nombre_elemento()) if runa.es_activa() else "Modificador"
+	if en_oferta:
+		_tipo.text += "  ·  ¡OFERTA!"
 	_descripcion.text = runa.descripcion
 	_stats.text = describir_stats(runa)
 
 	if not hay_espacio:
 		_boton_comprar.text = "Reserva llena"
 	else:
-		_boton_comprar.text = "Comprar (%d)" % runa.costo
+		_boton_comprar.text = ("Comprar (%d, antes %d)" % [precio, runa.costo]) if en_oferta \
+				else "Comprar (%d)" % precio
 	_boton_comprar.disabled = not (puede_pagar and hay_espacio)
 
 

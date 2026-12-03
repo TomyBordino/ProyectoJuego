@@ -24,6 +24,15 @@ func _ready() -> void:
 	runas.pago_vida = pagar_vida
 
 
+## Aplica el núcleo elegido en el menú + mejoras permanentes.
+func aplicar_nucleo(nucleo: NucleoData, vida_extra: int, cantidad_ranuras: int) -> void:
+	color = nucleo.color
+	health.set_max_health(nucleo.vida_base + vida_extra)
+	runas.reconfigurar(cantidad_ranuras, nucleo.runas_iniciales)
+	runas.set_bonus_por_elemento(nucleo.get_bonus_por_elemento())
+	queue_redraw()
+
+
 ## Costo de runas como Núcleo Inestable: nunca puede matar al Núcleo.
 ## Sin flash ni sacudida: es un costo, no un golpe.
 func pagar_vida(cantidad: int) -> bool:

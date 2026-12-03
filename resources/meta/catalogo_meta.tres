@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CatalogoMeta" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/catalogo_meta.gd" id="1_catalogo"]
+[ext_resource type="Script" path="res://resources/meta/nucleo_data.gd" id="2_nucleo_data"]
+[ext_resource type="Script" path="res://resources/meta/mejora_permanente_data.gd" id="3_mejora_data"]
+[ext_resource type="Resource" path="res://resources/meta/nucleos/estandar.tres" id="n0"]
+[ext_resource type="Resource" path="res://resources/meta/nucleos/igneo.tres" id="n1"]
+[ext_resource type="Resource" path="res://resources/meta/nucleos/glacial.tres" id="n2"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/vida_maxima_extra.tres" id="m0"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/esencia_inicial.tres" id="m1"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/ranuras_iniciales.tres" id="m2"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/suerte_tienda.tres" id="m3"]
+
+[resource]
+script = ExtResource("1_catalogo")
+nucleos = Array[ExtResource("2_nucleo_data")]([ExtResource("n0"), ExtResource("n1"), ExtResource("n2")])
+mejoras = Array[ExtResource("3_mejora_data")]([ExtResource("m0"), ExtResource("m1"), ExtResource("m2"), ExtResource("m3")])

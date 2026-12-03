@@ -23,10 +23,17 @@ const ESCENA_TARJETA: PackedScene = preload("res://scenes/ui/tienda/tarjeta_runa
 @export var costo_reroll_inicial: int = 2
 @export var incremento_costo_reroll: int = 2
 @export_range(0.0, 1.0, 0.05) var porcentaje_venta: float = 0.5
+## Descuento de una oferta especial (0.5 = mitad de precio).
+@export_range(0.0, 0.9, 0.05) var descuento_oferta: float = 0.5
+
+## Probabilidad por tarjeta de salir en oferta. La fija Main desde la
+## mejora permanente "Favor del Mercader".
+var probabilidad_oferta: float = 0.0
 
 var _estado: EstadoPartida
 var _gestor_runas: GestorDeRunas
 var _ofertas: Array[RunaData] = [] ## null = ya comprada.
+var _en_oferta: Array[bool] = []
 var _costo_reroll: int = 0
 var _sel_origen: Origen = Origen.NINGUNO
 var _sel_indice: int = -1
@@ -89,6 +96,7 @@ func get_precio_venta(runa: RunaData) -> int:
 
 func _generar_ofertas() -> void:
 	_ofertas.clear()
+	_en_oferta.clear()
 	if runas_disponibles.is_empty():
 		push_warning("TiendaUI: 'runas_disponibles' está vacío.")
 		return
@@ -98,6 +106,14 @@ func _generar_ofertas() -> void:
 			bolsa = runas_disponibles.duplicate()
 			bolsa.shuffle()
 		_ofertas.append(bolsa.pop_back() as RunaData)
+		_en_oferta.append(randf() < probabilidad_oferta)
+
+
+func get_precio_oferta(indice: int) -> int:
+	var runa: RunaData = _ofertas[indice]
+	if runa == null:
+		return 0
+	return roundi(runa.costo * (1.0 - descuento_oferta)) if _en_oferta[indice] else runa.costo
 
 
 func _on_comprar_presionado(indice: int) -> void:
@@ -105,7 +121,7 @@ func _on_comprar_presionado(indice: int) -> void:
 		return
 	var runa: RunaData = _ofertas[indice]
 	var libre: int = _estado.indice_reserva_libre()
-	if libre == -1 or not _estado.gastar_esencia(runa.costo):
+	if libre == -1 or not _estado.gastar_esencia(get_precio_oferta(indice)):
 		return
 	_ofertas[indice] = null
 	_estado.set_runa_reserva(libre, runa)
@@ -226,7 +242,9 @@ func _refrescar() -> void:
 		if runa == null:
 			_tarjetas[i].mostrar_comprada()
 		else:
-			_tarjetas[i].mostrar(runa, _estado.puede_pagar(runa.costo), hay_espacio)
+			var precio: int = get_precio_oferta(i)
+			_tarjetas[i].mostrar(runa, _estado.puede_pagar(precio), hay_espacio, precio,
+					_en_oferta[i])
 
 	for i: int in _ranuras_anillo.size():
 		_ranuras_anillo[i].mostrar(_gestor_runas.get_runa(i), _describir_ranura_anillo(i),
