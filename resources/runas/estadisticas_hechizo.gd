@@ -14,6 +14,8 @@ var cantidad_proyectiles: int = 1
 var rebotes: int = 0
 var velocidad_proyectil: float = 450.0
 var angulo_entre_proyectiles: float = 15.0
+var probabilidad_critico: float = 0.1
+var multiplicador_critico: float = 2.0
 var modificadores_aplicados: Array[RunaData] = []
 
 

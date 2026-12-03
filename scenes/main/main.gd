@@ -14,16 +14,20 @@ extends Node2D
 @onready var _estado: EstadoPartida = $EstadoPartida
 @onready var _hud: HUD = $HUD
 @onready var _tienda: TiendaUI = $TiendaUI
+@onready var _camara: CamaraPrincipal = $Camara
 
 var _kills: int = 0
 var _is_game_over: bool = false
 
 
 func _ready() -> void:
-	_core.global_position = get_viewport_rect().size * 0.5
+	var centro: Vector2 = get_viewport_rect().size * 0.5
+	_core.global_position = centro
+	_camara.global_position = centro
 
 	_core.health_changed.connect(_hud.update_health)
 	_core.destroyed.connect(_on_core_destroyed)
+	_core.danado.connect(_on_core_danado)
 	_core.runas.proyectil_creado.connect(_on_projectile_spawned)
 	_spawner.enemy_spawned.connect(_on_enemy_spawned)
 
@@ -79,7 +83,13 @@ func _on_siguiente_oleada_presionada() -> void:
 	_oleadas.iniciar_siguiente_oleada()
 
 
+## Sacudida proporcional al golpe: un Enjambre apenas se nota, un Coloso sí.
+func _on_core_danado(cantidad: int) -> void:
+	_camara.sacudir_camara(clampf(3.0 + cantidad * 0.4, 3.0, 14.0), 0.25)
+
+
 func _on_core_destroyed() -> void:
+	_camara.sacudir_camara(22.0, 0.7) # La cámara procesa siempre: tiembla en pausa.
 	_is_game_over = true
 	_oleadas.detener()
 	_hud.show_game_over()

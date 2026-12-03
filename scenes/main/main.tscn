@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scenes/oleadas/gestor_de_oleadas.gd" id="6_oleadas"]
 [ext_resource type="PackedScene" path="res://scenes/ui/tienda/tienda_ui.tscn" id="7_tienda"]
 [ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="8_enemigo_data"]
+[ext_resource type="Script" path="res://scenes/main/camara_principal.gd" id="15_camara"]
 [ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="9_basico"]
 [ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="10_enjambre"]
 [ext_resource type="Resource" path="res://resources/enemigos/escudado.tres" id="11_escudado"]
@@ -43,6 +44,13 @@ process_mode = 1
 
 [node name="Projectiles" type="Node2D" parent="."]
 process_mode = 1
+
+[node name="Efectos" type="Node2D" parent="." groups=["capa_efectos"]]
+process_mode = 1
+
+[node name="Camara" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+script = ExtResource("15_camara")
 
 [node name="EnemySpawner" parent="." node_paths=PackedStringArray("target") instance=ExtResource("3_spawner")]
 process_mode = 1

@@ -4,6 +4,14 @@
 [ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
 [ext_resource type="Script" path="res://components/estados_component.gd" id="3_estados"]
 [ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="4_basico"]
+[ext_resource type="Shader" path="res://scenes/efectos/flash.gdshader" id="5_flash"]
+[ext_resource type="Script" path="res://components/flash_component.gd" id="6_flash_component"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
+resource_local_to_scene = true
+shader = ExtResource("5_flash")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(1, 1, 1, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_enemy"]
 radius = 14.0
@@ -11,6 +19,7 @@ radius = 14.0
 [node name="Enemy" type="Area2D"]
 collision_layer = 2
 collision_mask = 1
+material = SubResource("ShaderMaterial_flash")
 script = ExtResource("1_enemy")
 data = ExtResource("4_basico")
 
@@ -22,3 +31,6 @@ script = ExtResource("2_health")
 
 [node name="EstadosComponent" type="Node" parent="."]
 script = ExtResource("3_estados")
+
+[node name="FlashComponent" type="Node" parent="."]
+script = ExtResource("6_flash_component")

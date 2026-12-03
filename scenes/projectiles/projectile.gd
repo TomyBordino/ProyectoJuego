@@ -22,6 +22,8 @@ var _speed: float = 500.0
 var _damage: int = 10
 var _rebotes_restantes: int = 0
 var _elemento: int = Danio.SIN_ELEMENTO
+var _probabilidad_critico: float = 0.0
+var _multiplicador_critico: float = 2.0
 var _tiempo_vivo: float = 0.0
 var _terminado: bool = false
 var _golpeados: Dictionary = {} ## instance_id -> true
@@ -29,7 +31,8 @@ var _golpeados: Dictionary = {} ## instance_id -> true
 
 func setup(start_position: Vector2, direction: Vector2, speed: float, damage: int,
 		tint: Color = Color(1.0, 0.9, 0.3), rebotes: int = 0,
-		elemento: int = Danio.SIN_ELEMENTO) -> void:
+		elemento: int = Danio.SIN_ELEMENTO, probabilidad_critico: float = 0.0,
+		multiplicador_critico: float = 2.0) -> void:
 	_start_position = start_position
 	_direction = direction.normalized()
 	_speed = speed
@@ -37,6 +40,8 @@ func setup(start_position: Vector2, direction: Vector2, speed: float, damage: in
 	color = tint
 	_rebotes_restantes = rebotes
 	_elemento = elemento
+	_probabilidad_critico = probabilidad_critico
+	_multiplicador_critico = multiplicador_critico
 
 
 func _ready() -> void:
@@ -60,11 +65,20 @@ func _on_area_entered(area: Area2D) -> void:
 		return
 
 	_golpeados[enemy.get_instance_id()] = true
-	enemy.recibir_danio(Danio.crear(_damage, _elemento, _direction, fuerza_empuje))
+	enemy.recibir_danio(_crear_danio())
 
 	if _rebotes_restantes > 0 and _rebotar():
 		return
 	_terminar()
+
+
+## Cada impacto (incluidos los rebotes) tira su propio crítico.
+func _crear_danio() -> Danio:
+	var critico: bool = randf() < _probabilidad_critico
+	var cantidad: int = roundi(_damage * _multiplicador_critico) if critico else _damage
+	var danio := Danio.crear(cantidad, _elemento, _direction, fuerza_empuje)
+	danio.es_critico = critico
+	return danio
 
 
 func _rebotar() -> bool:

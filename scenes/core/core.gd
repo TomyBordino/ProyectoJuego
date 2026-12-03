@@ -5,6 +5,8 @@ extends StaticBody2D
 
 signal health_changed(current: int, maximum: int)
 signal destroyed
+## Se emite con cada golpe recibido (para screen shake, sonido, etc.).
+signal danado(cantidad: int)
 
 @export var radius: float = 32.0
 @export var color: Color = Color(0.3, 0.8, 1.0)
@@ -13,6 +15,7 @@ signal destroyed
 
 @onready var health: HealthComponent = $HealthComponent
 @onready var runas: GestorDeRunas = $GestorDeRunas
+@onready var _flash: FlashComponent = $FlashComponent
 
 
 func _ready() -> void:
@@ -21,7 +24,11 @@ func _ready() -> void:
 
 
 func take_damage(amount: int) -> void:
+	if amount <= 0 or health.is_dead():
+		return
 	health.take_damage(amount)
+	_flash.destellar()
+	danado.emit(amount)
 
 
 func _on_health_changed(current: int, maximum: int) -> void:

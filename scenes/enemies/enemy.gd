@@ -16,6 +16,8 @@ const COLOR_ESCARCHA: Color = Color(0.5, 0.75, 1.0)
 const COLOR_QUEMADURA: Color = Color(1.0, 0.5, 0.1)
 const COLOR_ESCUDO: Color = Color(0.85, 0.95, 1.0)
 const COLOR_SOBRECARGA: Color = Color(0.6, 0.95, 1.0)
+const ESCENA_NUMERO: PackedScene = preload("res://scenes/efectos/damage_number.tscn")
+const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_muerte.tscn")
 
 @export var data: EnemigoData
 
@@ -24,6 +26,10 @@ const COLOR_SOBRECARGA: Color = Color(0.6, 0.95, 1.0)
 ## Daño de la detonación = daño del golpe de rayo × multiplicador + base.
 @export var multiplicador_sobrecarga: float = 1.5
 @export var danio_sobrecarga_base: int = 5
+
+@export_group("Game feel")
+@export var sacudida_sobrecarga: float = 6.0
+@export var duracion_sacudida_sobrecarga: float = 0.18
 
 @export_group("Empuje")
 @export var desaceleracion_empuje: float = 900.0
@@ -42,6 +48,7 @@ var _cooldown_ataque: float = 0.0
 @onready var _health: HealthComponent = $HealthComponent
 @onready var _estados: EstadosComponent = $EstadosComponent
 @onready var _forma: CollisionShape2D = $CollisionShape2D
+@onready var _flash: FlashComponent = $FlashComponent
 
 
 func setup(p_data: EnemigoData, start_position: Vector2, target: Node2D,
@@ -106,6 +113,10 @@ func recibir_danio(danio: Danio) -> void:
 		_health.take_damage(danio_a_vida)
 	queue_redraw()
 
+	_flash.destellar()
+	_mostrar_numero(danio_a_vida if danio_a_vida > 0 else danio.cantidad,
+			_tipo_numero(danio, danio_a_vida))
+
 	if provoca_sobrecarga:
 		_detonar_sobrecarga(danio)
 
@@ -149,7 +160,8 @@ func _detonar_sobrecarga(danio_rayo: Danio) -> void:
 
 	var efecto := EfectoExplosion.new()
 	efecto.configurar(centro, radio_sobrecarga, COLOR_SOBRECARGA)
-	get_parent().add_child(efecto)
+	Efectos.agregar(self, efecto)
+	Efectos.sacudir_camara(self, sacudida_sobrecarga, duracion_sacudida_sobrecarga)
 
 	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemigo := nodo as Enemy
@@ -161,8 +173,10 @@ func _detonar_sobrecarga(danio_rayo: Danio) -> void:
 
 func _on_danio_periodico(cantidad: int) -> void:
 	# La quemadura va directo a la vida: atraviesa escudos.
-	if not _dying:
-		_health.take_damage(cantidad)
+	if _dying:
+		return
+	_mostrar_numero(cantidad, DamageNumber.Tipo.QUEMADURA)
+	_health.take_damage(cantidad)
 
 
 # --- Ataque a distancia ----------------------------------------------------
@@ -202,8 +216,35 @@ func _die(killed_by_player: bool) -> void:
 	if _dying:
 		return
 	_dying = true
+	_emitir_particulas_muerte()
 	died.emit(self, killed_by_player)
 	queue_free()
+
+
+# --- Feedback visual -------------------------------------------------------
+
+func _tipo_numero(danio: Danio, danio_a_vida: int) -> DamageNumber.Tipo:
+	if danio.es_reaccion:
+		return DamageNumber.Tipo.REACCION
+	if danio_a_vida <= 0:
+		return DamageNumber.Tipo.ESCUDO # Todo lo absorbió el escudo.
+	if danio.es_critico:
+		return DamageNumber.Tipo.CRITICO
+	return DamageNumber.Tipo.NORMAL
+
+
+func _mostrar_numero(cantidad: int, tipo: DamageNumber.Tipo) -> void:
+	if cantidad <= 0:
+		return
+	var numero := ESCENA_NUMERO.instantiate() as DamageNumber
+	numero.configurar(global_position + Vector2(0.0, -data.radio), cantidad, tipo)
+	Efectos.agregar(self, numero)
+
+
+func _emitir_particulas_muerte() -> void:
+	var particulas := ESCENA_PARTICULAS.instantiate() as ParticulasMuerte
+	particulas.configurar(global_position, data.color, data.radio)
+	Efectos.agregar(self, particulas)
 
 
 func _draw() -> void:

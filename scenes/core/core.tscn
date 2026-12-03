@@ -11,12 +11,21 @@
 [ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="9_potencia"]
 [ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="10_rebote"]
 [ext_resource type="Script" path="res://scenes/core/anillo_runas_visual.gd" id="11_anillo"]
+[ext_resource type="Shader" path="res://scenes/efectos/flash.gdshader" id="12_flash"]
+[ext_resource type="Script" path="res://components/flash_component.gd" id="13_flash_component"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
+resource_local_to_scene = true
+shader = ExtResource("12_flash")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(1, 1, 1, 1)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_core"]
 radius = 32.0
 
 [node name="Core" type="StaticBody2D"]
 collision_mask = 0
+material = SubResource("ShaderMaterial_flash")
 script = ExtResource("1_core")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
@@ -33,3 +42,7 @@ runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_fuego"), Ext
 [node name="AnilloRunasVisual" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
 script = ExtResource("11_anillo")
 gestor = NodePath("../GestorDeRunas")
+
+[node name="FlashComponent" type="Node" parent="."]
+script = ExtResource("13_flash_component")
+duracion = 0.1

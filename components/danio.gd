@@ -13,6 +13,7 @@ var empuje: float = 0.0
 ## true para daño derivado (reacciones, quemadura): no aplica estados ni
 ## dispara nuevas reacciones, así se evitan cadenas infinitas.
 var es_reaccion: bool = false
+var es_critico: bool = false
 
 
 static func crear(p_cantidad: int, p_elemento: int = SIN_ELEMENTO,

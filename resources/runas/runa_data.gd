@@ -17,6 +17,7 @@ enum Elemento { FUEGO, HIELO, RAYO, ARCANO }
 const _PROPIEDADES_ACTIVA: Array = [
 	"elemento", "cooldown", "danio_base", "cantidad_proyectiles", "rebotes",
 	"velocidad_proyectil", "angulo_entre_proyectiles", "escena_proyectil",
+	"probabilidad_critico", "multiplicador_critico",
 ]
 const _PROPIEDADES_MODIFICADOR: Array = [
 	"bonus_proyectiles", "bonus_danio_porcentaje", "bonus_rebotes",
@@ -45,6 +46,8 @@ const _PROPIEDADES_MODIFICADOR: Array = [
 ## Separación angular entre proyectiles del abanico.
 @export_range(0.0, 90.0, 0.5, "suffix:°") var angulo_entre_proyectiles: float = 15.0
 @export var escena_proyectil: PackedScene
+@export_range(0.0, 1.0, 0.01) var probabilidad_critico: float = 0.1
+@export var multiplicador_critico: float = 2.0
 
 @export_group("Modificador")
 @export var bonus_proyectiles: int = 0
@@ -98,6 +101,8 @@ func crear_estadisticas() -> EstadisticasHechizo:
 	stats.rebotes = rebotes
 	stats.velocidad_proyectil = velocidad_proyectil
 	stats.angulo_entre_proyectiles = angulo_entre_proyectiles
+	stats.probabilidad_critico = probabilidad_critico
+	stats.multiplicador_critico = multiplicador_critico
 	return stats
 
 
@@ -117,7 +122,8 @@ func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo) -> Ar
 		var proyectil := escena_proyectil.instantiate() as Projectile
 		var direccion: Vector2 = direccion_base.rotated(angulo_inicial + paso * i)
 		proyectil.setup(origen, direccion, stats.velocidad_proyectil, stats.get_danio(),
-				stats.color, stats.rebotes, stats.elemento)
+				stats.color, stats.rebotes, stats.elemento,
+				stats.probabilidad_critico, stats.multiplicador_critico)
 		creados.append(proyectil)
 	return creados
 
