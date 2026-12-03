@@ -7,6 +7,7 @@ script = ExtResource("1_data")
 nombre = "Coloso"
 color = Color(0.55, 0.12, 0.18, 1)
 radio = 26.0
+forma = 3
 ruta_sprite = "res://assets/sprites/enemigo_coloso.png"
 escala_sprite = 1.5
 vida_base = 180

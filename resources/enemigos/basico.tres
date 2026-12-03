@@ -7,6 +7,7 @@ script = ExtResource("1_data")
 nombre = "Esbirro"
 color = Color(0.9, 0.2, 0.2, 1)
 radio = 14.0
+forma = 1
 vida_base = 20
 velocidad = 80.0
 danio_contacto = 10

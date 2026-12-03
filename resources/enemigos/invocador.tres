@@ -8,6 +8,7 @@ script = ExtResource("1_data")
 nombre = "Invocador"
 color = Color(0.6, 0.2, 0.4, 1)
 radio = 18.0
+forma = 6
 vida_base = 45
 velocidad = 55.0
 danio_contacto = 12

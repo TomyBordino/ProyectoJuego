@@ -7,6 +7,7 @@ script = ExtResource("1_data")
 nombre = "Enjambre"
 color = Color(1, 0.35, 0.6, 1)
 radio = 8.0
+forma = 2
 ruta_sprite = "res://assets/sprites/enemigo_enjambre.png"
 escala_sprite = 1.9
 vida_base = 6

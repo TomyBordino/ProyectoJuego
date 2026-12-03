@@ -61,6 +61,12 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 ## Píxeles recorridos por "paso" completo, relativo al radio (más grande = más lento).
 @export var longitud_paso_relativa: float = 2.4
 
+@export_group("Constructo procedural")
+## Intensidad HDR del contorno neón y del núcleo (> 1 = brilla con el Glow).
+@export var intensidad_neon: float = 1.7
+@export var intensidad_nucleo: float = 2.2
+@export var grosor_contorno: float = 2.0
+
 @export_group("Disolución")
 ## Duración de la disolución al morir (el nodo se libera al terminar).
 @export var duracion_disolucion: float = 0.35
@@ -89,7 +95,10 @@ var _intensidad_paso: float = 0.0
 var _anima_movimiento: bool = true
 ## Sprite del arquetipo (null = forma procedural de _draw).
 var _sprite: Sprite2D
+## Tiempo propio para el latido del núcleo (desfasado entre enemigos).
+var _tiempo_vida: float = 0.0
 
+const COLOR_CONSTRUCTO: Color = Color(0.08, 0.085, 0.11)
 const SHADER_DISOLUCION: Shader = preload("res://shaders/disolucion_enemigo.gdshader")
 ## Ruido compartido por TODOS los enemigos: generarlo una vez y no 300.
 static var _ruido_compartido: NoiseTexture2D
@@ -154,6 +163,9 @@ func _physics_process(delta: float) -> void:
 	global_position += _empuje * delta
 	if _anima_movimiento:
 		_actualizar_bamboleo(global_position.distance_to(posicion_previa), delta)
+	_tiempo_vida += delta
+	if _sprite == null:
+		queue_redraw() # Núcleo que late y frente que sigue al objetivo.
 
 
 # --- Material y animaciones procedurales -----------------------------------
@@ -545,7 +557,7 @@ func _draw() -> void:
 			color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
 		if _estados.esta_petrificado():
 			color_cuerpo = color_cuerpo.lerp(COLOR_PIEDRA, 0.8)
-		draw_circle(Vector2.ZERO, data.radio, color_cuerpo)
+		_dibujar_constructo(color_cuerpo)
 
 	var stacks: int = _estados.get_stacks_quemadura()
 	if stacks > 0:
@@ -566,3 +578,105 @@ func _draw() -> void:
 					COLOR_ESCUDO, grosor)
 		else:
 			draw_arc(Vector2.ZERO, data.radio + 6.0, 0.0, TAU, 32, COLOR_ESCUDO, grosor)
+
+
+# --- Constructo procedural (sin sprite) --------------------------------------
+
+## Cuerpo oscuro mate + contorno neón HDR + núcleo que late, con una
+## silueta por arquetipo (EnemigoData.forma) orientada hacia el objetivo.
+func _dibujar_constructo(color_base: Color) -> void:
+	var r: float = data.radio
+	var neon: Color = _hdr(color_base, intensidad_neon)
+	var latido: float = 0.5 + 0.5 * sin(_tiempo_vida * 5.0 + _fase_paso)
+	var nucleo: Color = _hdr(color_base, intensidad_nucleo + latido * 0.8)
+	# _draw es local y el bamboleo rota al nodo: compensar para que el
+	# frente siga apuntando al objetivo.
+	var frente: float = _get_angulo_frente() - rotation
+
+	if data.forma == EnemigoData.Forma.ORBE:
+		# Balas: sólidas y brillantes, tienen que leerse al instante.
+		draw_circle(Vector2.ZERO, r, _hdr(color_base, 1.4))
+		draw_circle(Vector2.ZERO, r * 0.55, Color(2.2, 2.2, 2.2))
+		return
+
+	var puntos: PackedVector2Array = _silueta(data.forma, r, frente)
+	draw_colored_polygon(puntos, COLOR_CONSTRUCTO.lerp(color_base, 0.15))
+	var contorno: PackedVector2Array = puntos.duplicate()
+	contorno.append(puntos[0])
+	draw_polyline(contorno, neon, grosor_contorno, true)
+
+	match data.forma:
+		EnemigoData.Forma.HEXAGONO:
+			# Grietas de energía desde el núcleo hacia tres vértices.
+			for i: int in 3:
+				var hacia: Vector2 = Vector2.from_angle(frente + TAU * i / 3.0 + 0.3)
+				draw_line(hacia * r * 0.3, hacia * r * 0.85, Color(neon, 0.75), 1.5, true)
+		EnemigoData.Forma.TORRETA:
+			# Cañón hacia el frente con lente brillante en la punta.
+			var eje: Vector2 = Vector2.from_angle(frente)
+			draw_line(eje * r * 0.7, eje * r * 1.7, neon, 2.5, true)
+			draw_circle(eje * r * 1.7, 2.5, nucleo)
+		EnemigoData.Forma.INVOCADOR:
+			# Tres orbes que orbitan.
+			for i: int in 3:
+				var angulo: float = _tiempo_vida * 2.0 + TAU * i / 3.0
+				draw_circle(Vector2.from_angle(angulo) * r * 1.45, 2.5, nucleo)
+		EnemigoData.Forma.CENTINELA:
+			# Placa interior: se lee como "blindado".
+			draw_polyline(_cerrar(_poligono_regular(4, r * 0.62, frente + PI * 0.25)),
+					Color(neon, 0.5), 1.0, true)
+
+	var radio_nucleo: float = r * (0.22 if data.forma == EnemigoData.Forma.DARDO else 0.3)
+	draw_circle(Vector2.ZERO, radio_nucleo * (1.0 + latido * 0.15), nucleo)
+
+
+func _silueta(forma: EnemigoData.Forma, r: float, frente: float) -> PackedVector2Array:
+	match forma:
+		EnemigoData.Forma.DARDO:
+			return _rotar(PackedVector2Array([Vector2(r * 1.3, 0.0), Vector2(-r * 0.85, r * 0.9),
+					Vector2(-r * 0.35, 0.0), Vector2(-r * 0.85, -r * 0.9)]), frente)
+		EnemigoData.Forma.ROMBO, EnemigoData.Forma.TORRETA:
+			return _rotar(PackedVector2Array([Vector2(r * 1.15, 0.0), Vector2(0.0, r * 0.85),
+					Vector2(-r * 1.0, 0.0), Vector2(0.0, -r * 0.85)]), frente)
+		EnemigoData.Forma.HEXAGONO:
+			return _poligono_regular(6, r * 1.08, frente)
+		EnemigoData.Forma.CENTINELA:
+			return _poligono_regular(4, r * 1.15, frente + PI * 0.25)
+		EnemigoData.Forma.INVOCADOR:
+			return _poligono_regular(5, r * 1.08, frente)
+		EnemigoData.Forma.OCTOGONO:
+			return _poligono_regular(8, r, frente + TAU / 16.0)
+	return _poligono_regular(16, r, 0.0)
+
+
+func _get_angulo_frente() -> float:
+	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA \
+			and _direccion_fija != Vector2.ZERO:
+		return _direccion_fija.angle()
+	if is_instance_valid(_target):
+		return global_position.direction_to(_target.global_position).angle()
+	return 0.0
+
+
+static func _poligono_regular(lados: int, radio: float, angulo: float) -> PackedVector2Array:
+	var puntos := PackedVector2Array()
+	for i: int in lados:
+		puntos.append(Vector2.from_angle(angulo + TAU * i / lados) * radio)
+	return puntos
+
+
+static func _rotar(puntos: PackedVector2Array, angulo: float) -> PackedVector2Array:
+	var resultado := PackedVector2Array()
+	for punto: Vector2 in puntos:
+		resultado.append(punto.rotated(angulo))
+	return resultado
+
+
+static func _cerrar(puntos: PackedVector2Array) -> PackedVector2Array:
+	var resultado: PackedVector2Array = puntos.duplicate()
+	resultado.append(puntos[0])
+	return resultado
+
+
+static func _hdr(color: Color, intensidad: float) -> Color:
+	return Color(color.r * intensidad, color.g * intensidad, color.b * intensidad, color.a)

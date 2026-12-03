@@ -9,10 +9,23 @@ enum Comportamiento {
 	LINEA_RECTA, ## Avanza en una dirección fija (balas en abanico del Jefe).
 }
 
+## Silueta procedural (cuando no hay sprite). El "frente" apunta al Núcleo.
+enum Forma {
+	ORBE, ## Círculo brillante (balas enemigas).
+	ROMBO, ## Esbirro.
+	DARDO, ## Enjambre: punta de flecha veloz.
+	HEXAGONO, ## Coloso: caparazón con grietas de energía.
+	TORRETA, ## Tirador: rombo con cañón y lente.
+	CENTINELA, ## Escudado: bloque cuadrado.
+	INVOCADOR, ## Pentágono con orbes que giran.
+	OCTOGONO, ## Jefes.
+}
+
 @export_group("Identidad")
 @export var nombre: String = "Enemigo"
 @export var color: Color = Color(0.9, 0.2, 0.2)
 @export var radio: float = 14.0
+@export var forma: Forma = Forma.ORBE
 
 @export_group("Sprite")
 ## PNG opcional del arquetipo (se carga por ruta, así el recurso no se rompe

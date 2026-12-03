@@ -7,6 +7,7 @@ script = ExtResource("1_data")
 nombre = "Guardián del Vacío"
 color = Color(0.45, 0.1, 0.35, 1)
 radio = 34.0
+forma = 7
 vida_base = 450
 velocidad = 28.0
 danio_contacto = 40
