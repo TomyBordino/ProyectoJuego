@@ -139,6 +139,7 @@ func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: boo
 func _abrir_tienda() -> void:
 	_core.set_controles_activos(false)
 	_estado.aplicar_interes() # Reliquia Cáliz de la Usura (0 si no la tenés).
+	_hud.hide() # La tienda tiene su propia cabecera (oleada y Esencia).
 	_tienda.abrir(_ultima_oleada_superada)
 
 
@@ -158,6 +159,7 @@ func _on_reliquias_cambiadas() -> void:
 
 func _on_siguiente_oleada_presionada() -> void:
 	_tienda.cerrar()
+	_hud.show()
 	_core.set_controles_activos(true)
 	_core.recargar_escudo()
 	_oleadas.iniciar_siguiente_oleada()

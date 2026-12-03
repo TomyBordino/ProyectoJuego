@@ -60,7 +60,8 @@ func mostrar(runa: RunaInstancia, detalle: String, seleccionada: bool, danio: fl
 		_set_color_texto(Color(1.0, 1.0, 1.0, 0.35))
 		return
 
-	var titulo: String = "%s  Nv.%d" % [runa.get_nombre(), runa.nivel]
+	# El nivel ya lo indican las estrellas y el borde: el nombre solo entra en 118 px.
+	var titulo: String = runa.get_nombre()
 	text = titulo if detalle.is_empty() else "%s\n%s" % [titulo, detalle]
 	tooltip_text = "%s · Nivel %d (%s)\n%s\n%s" % [runa.get_nombre(), runa.nivel,
 			NivelRunaUI.nombre_de_nivel(runa.nivel), runa.data.descripcion,

@@ -55,7 +55,7 @@ func _ready() -> void:
 
 	_evolucion = Label.new()
 	_evolucion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_evolucion.add_theme_font_size_override(&"font_size", 13)
+	_evolucion.add_theme_font_size_override(&"font_size", 12)
 	_evolucion.add_theme_color_override(&"font_color", COLOR_EVOLUCION)
 	contenido.add_child(_evolucion)
 	contenido.move_child(_evolucion, _stats.get_index() + 1)

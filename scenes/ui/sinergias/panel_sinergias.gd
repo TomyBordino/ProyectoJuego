@@ -36,6 +36,8 @@ func _construir() -> void:
 	fondo.offset_right = 8.0 + ANCHO
 	fondo.offset_top = -170.0
 	fondo.offset_bottom = 170.0
+	# Si el contenido mide más de 340 px, crece parejo hacia arriba y abajo.
+	fondo.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.05, 0.05, 0.1, 0.7)
 	estilo.set_corner_radius_all(6)
