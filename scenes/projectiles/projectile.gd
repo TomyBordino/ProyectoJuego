@@ -158,7 +158,9 @@ func _colapsar() -> void:
 			continue
 		if global_position.distance_squared_to(enemigo.global_position) <= radio_sq:
 			var hacia_centro: Vector2 = enemigo.global_position.direction_to(global_position)
-			enemigo.recibir_danio(Danio.crear(danio, _stats.elemento, hacia_centro, 200.0))
+			var golpe := Danio.crear(danio, _stats.elemento, hacia_centro, 200.0)
+			golpe.fuente = _stats.runa
+			enemigo.recibir_danio(golpe)
 	_crear_explosion(global_position, radio_atraccion)
 	Efectos.sacudir_camara(self, 5.0, 0.15)
 

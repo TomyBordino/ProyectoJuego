@@ -6,6 +6,8 @@ extends RefCounted
 
 var elemento: RunaData.Elemento = RunaData.Elemento.FUEGO
 var nivel: int = 1
+## Runa (instancia) que generó estas stats: atribuye el daño en el medidor.
+var runa: RunaData = null
 ## Evolución de Nivel 3 activa (NINGUNA si la runa no está evolucionada).
 var evolucion: RunaData.Evolucion = RunaData.Evolucion.NINGUNA
 var color: Color = Color.WHITE
@@ -64,4 +66,5 @@ func crear_danio(enemigo: Enemy, direccion: Vector2) -> Danio:
 	var danio := Danio.crear(maxi(roundi(get_danio() * multiplicador), 1), elemento,
 			direccion, empuje)
 	danio.es_critico = critico
+	danio.fuente = runa
 	return danio

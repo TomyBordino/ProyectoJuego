@@ -118,6 +118,7 @@ func _emitir_barra() -> void:
 func _die(killed_by_player: bool) -> void:
 	if not _dying and killed_by_player:
 		Efectos.sacudir_camara(self, sacudida_muerte, 0.5)
+		HitStop.hit_stop(0.04, 0.05) # Congelación de impacto: muerte del Jefe.
 	super(killed_by_player)
 
 

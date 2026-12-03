@@ -11,7 +11,8 @@ extends Node
 ## El componente solo calcula; el enemigo aplica el daño y la detonación.
 
 signal estados_cambiados
-signal danio_periodico(cantidad: int)
+## `reparto`: {RunaData: fracción} de quién aplicó cada carga (medidor de daño).
+signal danio_periodico(cantidad: int, reparto: Dictionary)
 
 @export_group("Quemadura")
 ## DPS de cada stack = daño del golpe de fuego × este porcentaje.
@@ -26,6 +27,7 @@ signal danio_periodico(cantidad: int)
 
 var _quemadura_dps: Array[float] = []
 var _quemadura_restante: Array[float] = []
+var _quemadura_fuente: Array[RunaData] = [] ## null = sin dueño (contagio).
 var _tick_restante: float = 0.0
 var _danio_acumulado: float = 0.0
 var _escarcha_restante: float = 0.0
@@ -43,7 +45,7 @@ func aplicar_impacto(danio: Danio) -> bool:
 		return false
 	match danio.elemento:
 		RunaData.Elemento.FUEGO:
-			agregar_quemadura(danio.cantidad * porcentaje_quemadura)
+			agregar_quemadura(danio.cantidad * porcentaje_quemadura, danio.fuente)
 		RunaData.Elemento.HIELO:
 			aplicar_escarcha()
 		RunaData.Elemento.RAYO:
@@ -88,16 +90,18 @@ func get_dps_quemadura() -> float:
 	return total
 
 
-func agregar_quemadura(dps: float) -> void:
+func agregar_quemadura(dps: float, fuente: RunaData = null) -> void:
 	if dps <= 0.0:
 		return
 	if _quemadura_dps.size() >= max_stacks_quemadura:
 		_quemadura_dps.remove_at(0) # Reemplaza el stack más viejo.
 		_quemadura_restante.remove_at(0)
+		_quemadura_fuente.remove_at(0)
 	if _quemadura_dps.is_empty():
 		_tick_restante = intervalo_tick
 	_quemadura_dps.append(dps)
 	_quemadura_restante.append(duracion_quemadura)
+	_quemadura_fuente.append(fuente)
 	estados_cambiados.emit()
 
 
@@ -108,6 +112,19 @@ func _actualizar_escarcha(delta: float) -> void:
 	if _escarcha_restante <= 0.0:
 		_escarcha_restante = 0.0
 		estados_cambiados.emit()
+
+
+## Qué fracción de la quemadura actual aportó cada runa.
+func _get_reparto_quemadura() -> Dictionary:
+	var reparto: Dictionary = {}
+	var total: float = get_dps_quemadura()
+	if total <= 0.0:
+		return reparto
+	for i: int in _quemadura_dps.size():
+		var fuente: RunaData = _quemadura_fuente[i]
+		if fuente != null:
+			reparto[fuente] = float(reparto.get(fuente, 0.0)) + _quemadura_dps[i] / total
+	return reparto
 
 
 func _actualizar_quemadura(delta: float) -> void:
@@ -121,13 +138,14 @@ func _actualizar_quemadura(delta: float) -> void:
 		var entero: int = floori(_danio_acumulado)
 		if entero > 0:
 			_danio_acumulado -= entero
-			danio_periodico.emit(entero)
+			danio_periodico.emit(entero, _get_reparto_quemadura())
 
 	for i: int in range(_quemadura_dps.size() - 1, -1, -1):
 		_quemadura_restante[i] -= delta
 		if _quemadura_restante[i] <= 0.0:
 			_quemadura_dps.remove_at(i)
 			_quemadura_restante.remove_at(i)
+			_quemadura_fuente.remove_at(i)
 	if _quemadura_dps.is_empty():
 		_danio_acumulado = 0.0
 		estados_cambiados.emit()

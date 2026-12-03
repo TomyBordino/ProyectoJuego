@@ -25,6 +25,15 @@ const ESCENA_MENU: String = "res://scenes/menu/menu_principal.tscn"
 ## Ranuras del anillo sin la mejora "Anillo Expandido".
 const RANURAS_BASE: int = 4
 
+@export_group("Legibilidad")
+## Con muchos proyectiles aliados, se vuelven semitransparentes para que
+## los enemigos y sus balas se sigan viendo.
+@export var atenuar_proyectiles: bool = true
+@export var umbral_proyectiles: int = 25
+@export_range(0.1, 1.0, 0.05) var opacidad_proyectiles_saturado: float = 0.65
+## Velocidad del fundido (alfa por segundo), evita parpadeos en el umbral.
+@export var velocidad_fundido: float = 3.0
+
 var _kills: int = 0
 var _is_game_over: bool = false
 var _ultima_oleada_superada: int = 0
@@ -44,6 +53,7 @@ func _ready() -> void:
 	_estado.esencia_cambiada.connect(_hud.update_esencia)
 
 	_oleadas.oleada_iniciada.connect(_hud.update_oleada)
+	_oleadas.oleada_iniciada.connect(func(_n: int) -> void: _estado.reiniciar_registro_danio())
 	_oleadas.tiempo_actualizado.connect(_hud.update_tiempo)
 	_oleadas.progreso_actualizado.connect(_hud.update_progreso)
 	_oleadas.oleada_completada.connect(_on_oleada_completada)
@@ -61,6 +71,20 @@ func _ready() -> void:
 	_hud.update_esencia(_estado.esencia)
 
 	_oleadas.iniciar_siguiente_oleada()
+
+
+func _process(delta: float) -> void:
+	_actualizar_opacidad_proyectiles(delta)
+
+
+## El modulate del contenedor se hereda: un solo cambio atenúa a todos.
+## Las balas enemigas viven en Enemies, así que nunca se atenúan.
+func _actualizar_opacidad_proyectiles(delta: float) -> void:
+	var objetivo: float = 1.0
+	if atenuar_proyectiles and _projectiles.get_child_count() > umbral_proyectiles:
+		objetivo = opacidad_proyectiles_saturado
+	_projectiles.modulate.a = move_toward(_projectiles.modulate.a, objetivo,
+			velocidad_fundido * delta)
 
 
 func _aplicar_meta_progresion() -> void:

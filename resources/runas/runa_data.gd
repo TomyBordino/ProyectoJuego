@@ -204,6 +204,7 @@ func crear_estadisticas() -> EstadisticasHechizo:
 	stats.elemento = elemento
 	stats.color = get_color()
 	stats.nivel = nivel
+	stats.runa = self
 	stats.cooldown = get_cooldown_por_nivel()
 	stats.danio_base = get_danio_por_nivel()
 	stats.cantidad_proyectiles = cantidad_proyectiles

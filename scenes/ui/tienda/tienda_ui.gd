@@ -50,6 +50,8 @@ var _ranuras_reserva: Array[RanuraUI] = []
 ## Ubicaciones fusionadas que esperan su destello tras el próximo refresco.
 var _destellos_pendientes: Array[Vector2i] = []
 var _sonido_fusion: AudioStreamPlayer
+## Runas que estaban en el anillo al terminar la oleada (medidor de daño).
+var _runas_de_la_oleada: Array[RunaData] = []
 
 @onready var _titulo: Label = %Titulo
 @onready var _esencia_label: Label = %EsenciaLabel
@@ -93,6 +95,7 @@ func abrir(oleada_superada: int) -> void:
 	_titulo.text = "Oleada %d superada" % oleada_superada
 	_costo_reroll = costo_reroll_inicial
 	_deseleccionar()
+	_runas_de_la_oleada = _gestor_runas.get_runas_equipadas()
 	_generar_ofertas()
 	show()
 	_resolver_fusiones() # Por si el kit inicial ya trae copias repetidas.
@@ -340,6 +343,31 @@ func _describir_ranura_anillo(indice: int) -> String:
 	return "« " + " / ".join(nombres)
 
 
+# --- Medidor de daño --------------------------------------------------------
+
+## Las ACTIVAS siempre muestran su medidor (aunque sea 0: runa fuera de
+## alcance = dato útil). Modificadores y runas sin datos, no: el daño que
+## potencian se suma a la ACTIVA. Una runa recién comprada o fusionada es
+## una instancia nueva, así que arranca sin datos.
+func _get_danio_a_mostrar(runa: RunaData) -> float:
+	if runa == null or not runa.es_activa():
+		return -1.0
+	if not _estado.danio_por_runa.has(runa) and _es_runa_nueva(runa):
+		return -1.0
+	return _estado.get_danio_runa(runa)
+
+
+## Equipada en el anillo durante la oleada = tiene datos (aunque sean 0).
+func _es_runa_nueva(runa: RunaData) -> bool:
+	return not _runas_de_la_oleada.has(runa)
+
+
+func _get_porcentaje_danio(runa: RunaData, total: float) -> float:
+	if runa == null or total <= 0.0:
+		return 0.0
+	return _estado.get_danio_runa(runa) / total
+
+
 # --- Render ----------------------------------------------------------------
 
 func _refrescar() -> void:
@@ -359,12 +387,16 @@ func _refrescar() -> void:
 			_tarjetas[i].mostrar(runa, _estado.puede_pagar(precio), hay_espacio or fusionable,
 					precio, _en_oferta[i], fusionable)
 
+	var danio_total: float = _estado.get_danio_total()
 	for i: int in _ranuras_anillo.size():
-		_ranuras_anillo[i].mostrar(_gestor_runas.get_runa(i), _describir_ranura_anillo(i),
-				_esta_seleccionada(Origen.ANILLO, i))
+		var runa: RunaData = _gestor_runas.get_runa(i)
+		_ranuras_anillo[i].mostrar(runa, _describir_ranura_anillo(i),
+				_esta_seleccionada(Origen.ANILLO, i), _get_danio_a_mostrar(runa),
+				_get_porcentaje_danio(runa, danio_total))
 	for i: int in _ranuras_reserva.size():
-		_ranuras_reserva[i].mostrar(_estado.get_runa_reserva(i), "",
-				_esta_seleccionada(Origen.RESERVA, i))
+		var runa: RunaData = _estado.get_runa_reserva(i)
+		_ranuras_reserva[i].mostrar(runa, "", _esta_seleccionada(Origen.RESERVA, i),
+				_get_danio_a_mostrar(runa), _get_porcentaje_danio(runa, danio_total))
 
 	_boton_reroll.text = "Reroll (%d)" % _costo_reroll
 	_boton_reroll.disabled = not _estado.puede_pagar(_costo_reroll)

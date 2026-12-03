@@ -2,6 +2,8 @@ class_name EstadoPartida
 extends Node
 ## Estado de la run que sobrevive entre oleadas: la Esencia (oro), la
 ## reserva de runas compradas pero no equipadas y las Reliquias de Jefe.
+## También registra el daño de cada runa en la oleada actual (medidor de
+## daño de la tienda); Main lo reinicia al empezar cada oleada.
 ##
 ## `EstadoPartida.actual` apunta a la partida en curso, para que sistemas
 ## lejanos (estados de enemigos, críticos) consulten reliquias sin cadenas
@@ -22,6 +24,9 @@ static var actual: EstadoPartida = null
 var esencia: int = 0
 var reserva: Array[RunaData] = []
 var reliquias: Array[ReliquiaData] = []
+## Instancia de RunaData -> daño infligido en la oleada actual. Por
+## instancia y no por ranura: si movés la runa en la tienda, su daño la sigue.
+var danio_por_runa: Dictionary = {}
 
 
 func _enter_tree() -> void:
@@ -75,6 +80,30 @@ func set_runa_reserva(indice: int, runa: RunaData) -> void:
 
 func indice_reserva_libre() -> int:
 	return reserva.find(null)
+
+
+# --- Medidor de daño -----------------------------------------------------------
+
+func reiniciar_registro_danio() -> void:
+	danio_por_runa.clear()
+
+
+func get_danio_runa(runa: RunaData) -> float:
+	return float(danio_por_runa.get(runa, 0.0))
+
+
+func get_danio_total() -> float:
+	var total: float = 0.0
+	for cantidad: float in danio_por_runa.values():
+		total += cantidad
+	return total
+
+
+## Lo llaman los enemigos al recibir daño. Ignora golpes sin runa de origen.
+static func registrar_danio(runa: RunaData, cantidad: float) -> void:
+	if actual == null or runa == null or cantidad <= 0.0:
+		return
+	actual.danio_por_runa[runa] = actual.get_danio_runa(runa) + cantidad
 
 
 # --- Reliquias -----------------------------------------------------------------

@@ -14,6 +14,9 @@ var empuje: float = 0.0
 ## dispara nuevas reacciones, así se evitan cadenas infinitas.
 var es_reaccion: bool = false
 var es_critico: bool = false
+## Runa que originó el golpe (para el medidor de daño de la tienda).
+## null = sin dueño (pulso del Núcleo, reliquias, enemigos...).
+var fuente: RunaData = null
 
 
 static func crear(p_cantidad: int, p_elemento: int = SIN_ELEMENTO,

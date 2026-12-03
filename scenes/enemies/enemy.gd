@@ -32,6 +32,9 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export var sacudida_sobrecarga: float = 6.0
 @export var duracion_sacudida_sobrecarga: float = 0.18
 
+## Hit-stop si una Sobrecarga alcanza al menos a tantos enemigos.
+@export var enemigos_reaccion_masiva: int = 3
+
 @export_group("Reliquias")
 ## Brasa Eterna: radio en que se contagia la Quemadura al morir.
 @export var radio_contagio: float = 90.0
@@ -136,11 +139,16 @@ func recibir_danio(danio: Danio) -> void:
 	if danio.empuje > 0.0:
 		_empuje += danio.direccion * danio.empuje * (1.0 - data.resistencia_empuje)
 
+	var vida_antes: int = _health.current_health
+	var escudo_antes: float = _escudo
 	var provoca_sobrecarga: bool = _estados.aplicar_impacto(danio)
 	var danio_a_vida: int = _absorber_con_escudo(danio)
 	if danio_a_vida > 0:
 		_health.take_damage(danio_a_vida)
 	queue_redraw()
+	# Medidor de daño: solo lo realmente quitado (sin "overkill").
+	EstadoPartida.registrar_danio(danio.fuente,
+			float(vida_antes - _health.current_health) + (escudo_antes - _escudo))
 
 	_flash.destellar()
 	_mostrar_numero(danio_a_vida if danio_a_vida > 0 else danio.cantidad,
@@ -217,20 +225,30 @@ func _detonar_sobrecarga(danio_rayo: Danio) -> void:
 	Efectos.sacudir_camara(self, sacudida_sobrecarga, duracion_sacudida_sobrecarga)
 	EstadoPartida.notificar_reaccion() # Reliquia: Piedra Alquímica.
 
+	var alcanzados: int = 0
 	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemigo := nodo as Enemy
 		if enemigo == null or enemigo.is_dying():
 			continue
 		if centro.distance_to(enemigo.global_position) <= radio_sobrecarga + enemigo.data.radio:
-			enemigo.recibir_danio(Danio.reaccion(danio_extra))
+			var reaccion := Danio.reaccion(danio_extra)
+			reaccion.fuente = danio_rayo.fuente # La reacción cuenta para el rayo.
+			enemigo.recibir_danio(reaccion)
+			alcanzados += 1
+	if alcanzados >= enemigos_reaccion_masiva:
+		HitStop.hit_stop() # Reacción masiva: el golpe "pesa".
 
 
-func _on_danio_periodico(cantidad: int) -> void:
+func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:
 	# La quemadura va directo a la vida: atraviesa escudos.
 	if _dying:
 		return
 	_mostrar_numero(cantidad, DamageNumber.Tipo.QUEMADURA)
+	var vida_antes: int = _health.current_health
 	_health.take_damage(cantidad)
+	var quitado: float = float(vida_antes - _health.current_health)
+	for fuente: RunaData in reparto:
+		EstadoPartida.registrar_danio(fuente, quitado * float(reparto[fuente]))
 
 
 # --- Ataque a distancia ----------------------------------------------------

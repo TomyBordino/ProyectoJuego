@@ -11,6 +11,7 @@ extends Node2D
 @export var fraccion_danio: float = 0.35
 
 var _danio_tick: int = 1
+var _fuente: RunaData = null
 var _color: Color = RunaData.color_de_elemento(RunaData.Elemento.FUEGO)
 var _tiempo: float = 0.0
 var _tick_restante: float = 0.0
@@ -20,6 +21,7 @@ func configurar(posicion: Vector2, stats: EstadisticasHechizo) -> void:
 	global_position = posicion
 	_danio_tick = maxi(roundi(stats.get_danio() * fraccion_danio), 1)
 	_color = stats.color
+	_fuente = stats.runa
 
 
 func _ready() -> void:
@@ -44,7 +46,9 @@ func _quemar() -> void:
 		if enemigo == null or enemigo.is_dying():
 			continue
 		if global_position.distance_to(enemigo.global_position) <= radio + enemigo.data.radio:
-			enemigo.recibir_danio(Danio.crear(_danio_tick, RunaData.Elemento.FUEGO))
+			var danio := Danio.crear(_danio_tick, RunaData.Elemento.FUEGO)
+			danio.fuente = _fuente
+			enemigo.recibir_danio(danio)
 
 
 func _draw() -> void:
