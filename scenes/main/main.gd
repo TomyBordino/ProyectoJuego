@@ -26,13 +26,9 @@ const ESCENA_MENU: String = "res://scenes/menu/menu_principal.tscn"
 const RANURAS_BASE: int = 4
 
 @export_group("Legibilidad")
-## Con muchos proyectiles aliados, se vuelven semitransparentes para que
-## los enemigos y sus balas se sigan viendo.
+## Con muchos proyectiles aliados se vuelven semitransparentes (>25: 0.70,
+## >45: 0.45) vía JuiceManager. Umbrales y opacidades: en JuiceManager.
 @export var atenuar_proyectiles: bool = true
-@export var umbral_proyectiles: int = 25
-@export_range(0.1, 1.0, 0.05) var opacidad_proyectiles_saturado: float = 0.65
-## Velocidad del fundido (alfa por segundo), evita parpadeos en el umbral.
-@export var velocidad_fundido: float = 3.0
 
 var _kills: int = 0
 var _is_game_over: bool = false
@@ -74,18 +70,9 @@ func _ready() -> void:
 	_oleadas.iniciar_siguiente_oleada()
 
 
-func _process(delta: float) -> void:
-	_actualizar_opacidad_proyectiles(delta)
-
-
-## El modulate del contenedor se hereda: un solo cambio atenúa a todos.
-## Las balas enemigas viven en Enemies, así que nunca se atenúan.
-func _actualizar_opacidad_proyectiles(delta: float) -> void:
-	var objetivo: float = 1.0
-	if atenuar_proyectiles and _projectiles.get_child_count() > umbral_proyectiles:
-		objetivo = opacidad_proyectiles_saturado
-	_projectiles.modulate.a = move_toward(_projectiles.modulate.a, objetivo,
-			velocidad_fundido * delta)
+func _process(_delta: float) -> void:
+	JuiceManager.legibilidad_habilitada = atenuar_proyectiles
+	JuiceManager.actualizar_legibilidad_proyectiles(_projectiles)
 
 
 func _aplicar_meta_progresion() -> void:

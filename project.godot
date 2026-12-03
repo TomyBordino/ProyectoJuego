@@ -10,7 +10,7 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 [autoload]
 
 SaveManager="*res://autoload/save_manager.gd"
-HitStop="*res://autoload/hit_stop.gd"
+JuiceManager="*res://autoload/juice_manager.gd"
 
 [display]
 

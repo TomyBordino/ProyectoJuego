@@ -1,6 +1,7 @@
 class_name EnfoquePrioridad
 extends Node2D
-## Enfoque de Prioridad (Clic derecho sobre un enemigo): lo marca como
+## Enfoque de Prioridad (Clic derecho cerca de un enemigo): marca al más
+## cercano al cursor (hasta `radio_tolerancia` px) como
 ## Objetivo Prioritario con una mira. Todas las runas ACTIVAS le disparan
 ## primero mientras siga vivo y dentro de su alcance (GestorDeRunas).
 ## - Clic derecho sobre el mismo enemigo o en el vacío: quita la marca.
@@ -9,8 +10,8 @@ extends Node2D
 signal objetivo_cambiado(enemigo: Enemy)
 
 @export var gestor: GestorDeRunas
-## Tolerancia extra (px) alrededor del enemigo para acertar el clic.
-@export var margen_seleccion: float = 14.0
+## Distancia máxima (px) entre el cursor y el enemigo para marcarlo.
+@export var radio_tolerancia: float = 90.0
 @export var color_mira: Color = Color(1.0, 0.3, 0.3)
 @export var color_fuera_de_alcance: Color = Color(0.6, 0.6, 0.65, 0.6)
 
@@ -66,7 +67,7 @@ func get_objetivo() -> Enemy:
 	return _objetivo
 
 
-## El enemigo vivo bajo `punto` (el más cercano si se superponen) o null.
+## El enemigo vivo más cercano a `punto` dentro de `radio_tolerancia`, o null.
 func buscar_enemigo_en(punto: Vector2) -> Enemy:
 	var mejor: Enemy = null
 	var mejor_distancia: float = INF
@@ -75,7 +76,7 @@ func buscar_enemigo_en(punto: Vector2) -> Enemy:
 		if enemigo == null or enemigo.is_dying():
 			continue
 		var distancia: float = punto.distance_to(enemigo.global_position)
-		if distancia <= enemigo.data.radio + margen_seleccion and distancia < mejor_distancia:
+		if distancia <= radio_tolerancia and distancia < mejor_distancia:
 			mejor_distancia = distancia
 			mejor = enemigo
 	return mejor

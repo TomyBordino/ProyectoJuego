@@ -20,10 +20,12 @@ signal en_recarga
 @export_range(0.0, 3.0, 0.05) var bonus_recarga: float = 0.5
 
 @export_group("Onda")
-@export var alcance: float = 280.0
+@export var alcance: float = 260.0
 @export_range(10.0, 360.0, 5.0, "suffix:°") var angulo_cono: float = 100.0
-@export var empuje: float = 750.0
-@export var danio: int = 4
+## Impulso (px/s) que recibe cada enemigo; decae con su fricción.
+@export var empuje: float = 450.0
+## 0 = solo empuja (no hace daño ni cuenta para el DPS).
+@export var danio: int = 0
 @export var sacudida: float = 6.0
 
 @export_group("Visual")

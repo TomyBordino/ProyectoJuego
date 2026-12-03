@@ -33,8 +33,9 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export var sacudida_sobrecarga: float = 6.0
 @export var duracion_sacudida_sobrecarga: float = 0.18
 
-## Hit-stop si una Sobrecarga alcanza al menos a tantos enemigos.
-@export var enemigos_reaccion_masiva: int = 3
+## Hit-stop si una Sobrecarga alcanza al menos a tantos enemigos
+## (1 = toda reacción elemental congela el impacto).
+@export var enemigos_reaccion_masiva: int = 1
 
 @export_group("Sinergia Fuego 4")
 ## Explosión al morir con Quemadura: radio y daño (fracción de su vida
@@ -47,7 +48,9 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export var radio_contagio: float = 90.0
 
 @export_group("Empuje")
-@export var desaceleracion_empuje: float = 900.0
+## Fricción exponencial del empuje: más alto = frena antes. Con 4.5, un
+## impulso de 450 desplaza ~100 px y se apaga suavemente.
+@export var friccion_empuje: float = 4.5
 
 var _target: Node2D = null
 var _start_position: Vector2 = Vector2.ZERO
@@ -104,7 +107,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_empuje = _empuje.move_toward(Vector2.ZERO, desaceleracion_empuje * delta)
+	# Decaimiento exponencial: frena rápido al principio y suave al final.
+	_empuje = _empuje * exp(-friccion_empuje * delta)
+	if _empuje.length_squared() < 1.0:
+		_empuje = Vector2.ZERO
 
 	if is_instance_valid(_target):
 		_actualizar_comportamiento(delta)
@@ -144,7 +150,7 @@ func recibir_danio(danio: Danio) -> void:
 		return
 
 	if danio.empuje > 0.0:
-		_empuje += danio.direccion * danio.empuje * (1.0 - data.resistencia_empuje)
+		aplicar_empuje(danio.direccion * danio.empuje)
 
 	var vida_antes: int = _health.current_health
 	var escudo_antes: float = _escudo
@@ -178,6 +184,14 @@ func esta_congelado() -> bool:
 
 func tiene_estado_alterado() -> bool:
 	return _estados.tiene_estado_alterado()
+
+
+## Impulso físico (px/s) que decae con `friccion_empuje`. La resistencia al
+## empuje del arquetipo lo reduce (el Coloso apenas se mueve).
+func aplicar_empuje(impulso: Vector2) -> void:
+	if _dying:
+		return
+	_empuje += impulso * (1.0 - data.resistencia_empuje)
 
 
 func aplicar_quemadura(dps: float) -> void:
@@ -246,7 +260,7 @@ func _detonar_sobrecarga(danio_rayo: Danio) -> void:
 			enemigo.recibir_danio(reaccion)
 			alcanzados += 1
 	if alcanzados >= enemigos_reaccion_masiva:
-		HitStop.hit_stop() # Reacción masiva: el golpe "pesa".
+		JuiceManager.hit_stop() # Reacción elemental: el golpe "pesa".
 
 
 func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:

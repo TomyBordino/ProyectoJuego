@@ -7,10 +7,10 @@ extends Node2D
 const COLOR_ONDA: Color = Color(0.55, 0.9, 1.0)
 
 var _direccion: Vector2 = Vector2.UP
-var _alcance: float = 280.0
+var _alcance: float = 260.0
 var _mitad_angulo: float = deg_to_rad(50.0)
-var _empuje: float = 750.0
-var _danio: int = 4
+var _empuje: float = 450.0
+var _danio: int = 0
 var _duracion: float = 0.28
 var _tiempo: float = 0.0
 var _radio_actual: float = 0.0
@@ -24,7 +24,7 @@ func configurar(origen: Vector2, direccion: Vector2, alcance: float, angulo_grad
 	_alcance = alcance
 	_mitad_angulo = deg_to_rad(angulo_grados * 0.5)
 	_empuje = empuje
-	_danio = maxi(danio, 1) # recibir_danio ignora golpes de 0 (y su empuje).
+	_danio = maxi(danio, 0)
 
 
 func _physics_process(delta: float) -> void:
@@ -48,8 +48,13 @@ func _golpear_alcanzados() -> void:
 		if absf(_direccion.angle_to(hacia)) > _mitad_angulo:
 			continue
 		_golpeados[enemigo.get_instance_id()] = true
-		enemigo.recibir_danio(Danio.crear(_danio, RunaData.Elemento.ARCANO,
-				hacia.normalized(), _empuje))
+		var direccion: Vector2 = hacia.normalized()
+		if direccion == Vector2.ZERO:
+			direccion = _direccion
+		# El empuje va aparte: así funciona también con daño 0.
+		enemigo.aplicar_empuje(direccion * _empuje)
+		if _danio > 0:
+			enemigo.recibir_danio(Danio.crear(_danio, RunaData.Elemento.ARCANO, direccion))
 
 
 func _draw() -> void:
