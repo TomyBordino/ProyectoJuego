@@ -54,7 +54,7 @@ func _ready() -> void:
 	_estado.esencia_cambiada.connect(_hud.update_esencia)
 
 	_oleadas.oleada_iniciada.connect(_hud.update_oleada)
-	_oleadas.oleada_iniciada.connect(func(_n: int) -> void: _estado.reiniciar_registro_danio())
+	_oleadas.oleada_iniciada.connect(_on_oleada_iniciada_metricas)
 	_oleadas.tiempo_actualizado.connect(_hud.update_tiempo)
 	_oleadas.progreso_actualizado.connect(_hud.update_progreso)
 	_oleadas.oleada_completada.connect(_on_oleada_completada)
@@ -132,7 +132,14 @@ func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
 		_hud.update_kills(_kills)
 
 
+## Medidor de DPS: cronómetro y métricas desde cero en cada oleada.
+func _on_oleada_iniciada_metricas(_numero: int) -> void:
+	_core.runas.iniciar_registro_ronda()
+	_estado.reiniciar_metricas_reserva()
+
+
 func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: bool) -> void:
+	_core.runas.finalizar_registro_ronda()
 	_estado.agregar_esencia(recompensa)
 	_ultima_oleada_superada = numero
 	# Tras un Jefe, primero la Reliquia; si ya no quedan, directo a la tienda.
@@ -177,6 +184,7 @@ func _on_core_danado(cantidad: int) -> void:
 func _on_core_destroyed() -> void:
 	_camara.sacudir_camara(22.0, 0.7) # La cámara procesa siempre: tiembla en pausa.
 	_is_game_over = true
+	_core.runas.finalizar_registro_ronda()
 	_oleadas.detener()
 	var oleada: int = _oleadas.numero_oleada
 	_hud.show_game_over(oleada, SaveManager.registrar_fin_partida(oleada))

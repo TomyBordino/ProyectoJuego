@@ -64,6 +64,10 @@ var objetivo_prioritario: Enemy = null:
 		objetivo_prioritario = valor
 		objetivo_prioritario_cambiado.emit(valor)
 
+## Medidor de DPS: segundos de combate de la oleada actual.
+var tiempo_combate_ronda: float = 0.0
+var combate_activo: bool = false
+
 ## Velocidad a la que avanzan las recargas (1.0 normal, 1.5 = +50%).
 var _velocidad_recarga: float = 1.0
 var _aceleracion_restante: float = 0.0
@@ -92,6 +96,11 @@ func _ready() -> void:
 	_forma.radius = rango
 	_forma_deteccion.shape = _forma
 	reconfigurar(cantidad_ranuras, runas_iniciales)
+
+
+func _process(delta: float) -> void:
+	if combate_activo:
+		tiempo_combate_ronda += delta
 
 
 func _physics_process(delta: float) -> void:
@@ -252,6 +261,61 @@ func get_ranuras_potenciadas(ranura: int) -> PackedInt32Array:
 	if not _es_ranura_valida(ranura):
 		return PackedInt32Array()
 	return _ranuras_potenciadas[ranura]
+
+
+# --- Medidor de DPS ----------------------------------------------------------
+
+## Al empezar la oleada: reinicia el cronómetro y las métricas del anillo.
+func iniciar_registro_ronda() -> void:
+	tiempo_combate_ronda = 0.0
+	combate_activo = true
+	for instancia: RunaInstancia in _ranuras:
+		if instancia != null:
+			instancia.reiniciar_metricas_ronda(true)
+
+
+func finalizar_registro_ronda() -> void:
+	combate_activo = false
+
+
+## Desglose de la oleada, ordenado de mayor a menor daño. Una fila por
+## runa ACTIVA del anillo y por cada runa de `otras_runas` (la reserva) que
+## haya peleado en la oleada (p. ej. la moviste en la tienda):
+##   {slot (-1 = reserva), nombre, elemento, danyo, dps, porcentaje 0-100, bajas}
+func obtener_reporte_dps(otras_runas: Array[RunaInstancia] = []) -> Array[Dictionary]:
+	var filas: Array = [] # [slot, instancia]
+	for i: int in cantidad_ranuras:
+		if _ranuras[i] != null and _ranuras[i].es_activa():
+			filas.append([i, _ranuras[i]])
+	for instancia: RunaInstancia in otras_runas:
+		if instancia != null and instancia.es_activa() \
+				and (instancia.participo_ronda or instancia.danyo_ronda > 0.0):
+			filas.append([-1, instancia])
+
+	var danyo_total_ronda: float = 0.0
+	for fila: Array in filas:
+		danyo_total_ronda += (fila[1] as RunaInstancia).danyo_ronda
+
+	var duracion: float = maxf(1.0, tiempo_combate_ronda)
+	var reporte: Array[Dictionary] = []
+	for fila: Array in filas:
+		var instancia: RunaInstancia = fila[1]
+		reporte.append({
+			"slot": int(fila[0]),
+			"nombre": instancia.get_nombre(),
+			"elemento": instancia.data.elemento,
+			"danyo": instancia.danyo_ronda,
+			"dps": instancia.danyo_ronda / duracion,
+			"porcentaje": instancia.danyo_ronda / danyo_total_ronda * 100.0
+					if danyo_total_ronda > 0.0 else 0.0,
+			"bajas": instancia.bajas_ronda,
+		})
+	reporte.sort_custom(_mayor_danyo_primero)
+	return reporte
+
+
+func _mayor_danyo_primero(a: Dictionary, b: Dictionary) -> bool:
+	return float(a["danyo"]) > float(b["danyo"])
 
 
 ## Fuerza el recálculo (p. ej. al obtener una reliquia que cambia las reglas).

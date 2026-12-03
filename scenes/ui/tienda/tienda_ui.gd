@@ -95,8 +95,10 @@ var _ranuras_reserva: Array[RanuraUI] = []
 ## Fusiones que esperan su animación tras el próximo refresco.
 var _destellos_pendientes: Array[Vector2i] = []
 var _sonido_fusion: AudioStreamPlayer
-## Runas que estaban en el anillo al terminar la oleada (medidor de daño).
-var _runas_de_la_oleada: Array[RunaInstancia] = []
+## Desglose de daño de la última oleada (ventana que se abre con un botón).
+var panel_dps: PanelDPS
+var _ventana_dps: PanelContainer
+var _boton_dps: Button
 
 @onready var _titulo: Label = %Titulo
 @onready var _esencia_label: Label = %EsenciaLabel
@@ -118,6 +120,49 @@ func _ready() -> void:
 	_sonido_fusion.volume_db = -6.0
 	_sonido_fusion.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_sonido_fusion)
+	_crear_ventana_dps()
+
+
+## Botón "Desglose de daño" en el pie + ventana flotante a la derecha (no
+## entra fija en 720 px junto a tarjetas, anillo y reserva).
+func _crear_ventana_dps() -> void:
+	_boton_dps = Button.new()
+	_boton_dps.text = "Desglose de daño"
+	_boton_dps.toggle_mode = true
+	_boton_dps.custom_minimum_size = Vector2(180, 48)
+	_boton_dps.toggled.connect(_on_boton_dps_toggled)
+	_boton_vender.get_parent().add_child(_boton_dps)
+	_boton_vender.get_parent().move_child(_boton_dps, _boton_vender.get_index() + 1)
+
+	_ventana_dps = PanelContainer.new()
+	_ventana_dps.anchor_left = 1.0
+	_ventana_dps.anchor_right = 1.0
+	_ventana_dps.offset_left = -460.0
+	_ventana_dps.offset_right = -24.0
+	_ventana_dps.offset_top = 64.0
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.06, 0.06, 0.11, 0.97)
+	estilo.border_color = Color(1.0, 1.0, 1.0, 0.25)
+	estilo.set_border_width_all(1)
+	estilo.set_corner_radius_all(6)
+	estilo.set_content_margin_all(12.0)
+	_ventana_dps.add_theme_stylebox_override(&"panel", estilo)
+	panel_dps = PanelDPS.new()
+	_ventana_dps.add_child(panel_dps)
+	_ventana_dps.hide()
+	add_child(_ventana_dps)
+
+
+func _on_boton_dps_toggled(activo: bool) -> void:
+	_ventana_dps.visible = activo
+	_refrescar_dps()
+
+
+func _refrescar_dps() -> void:
+	if _ventana_dps == null or not _ventana_dps.visible:
+		return
+	panel_dps.actualizar_desglose(_gestor_runas.obtener_reporte_dps(_estado.reserva),
+			_gestor_runas.tiempo_combate_ronda)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -163,7 +208,6 @@ func abrir(oleada_superada: int) -> void:
 	_oleada_actual = maxi(oleada_superada, 1)
 	_costo_reroll = costo_reroll_inicial
 	_deseleccionar()
-	_runas_de_la_oleada = _gestor_runas.get_runas_equipadas()
 	_generar_ofertas()
 	show()
 	_resolver_fusiones() # Por si el kit inicial ya trae copias repetidas.
@@ -172,6 +216,7 @@ func abrir(oleada_superada: int) -> void:
 
 func cerrar() -> void:
 	_cancelar_glifo()
+	_boton_dps.button_pressed = false # También oculta la ventana.
 	_deseleccionar()
 	hide()
 
@@ -606,21 +651,30 @@ func _describir_ranura_anillo(indice: int) -> String:
 
 # --- Medidor de daño --------------------------------------------------------
 
-## Las ACTIVAS siempre muestran su medidor (aunque sea 0: runa fuera de
-## alcance = dato útil). Modificadores y runas que no pelearon, no: el daño
-## que potencian se suma a la ACTIVA.
+## Las ACTIVAS que pelearon muestran su medidor (aunque sea 0: runa fuera
+## de alcance = dato útil). Modificadores y runas nuevas, no: el daño que
+## potencian se suma a la ACTIVA.
 func _get_danio_a_mostrar(runa: RunaInstancia) -> float:
 	if runa == null or not runa.es_activa():
 		return -1.0
-	if not _estado.danio_por_runa.has(runa) and not _runas_de_la_oleada.has(runa):
+	if not runa.participo_ronda and runa.danyo_ronda <= 0.0:
 		return -1.0
-	return _estado.get_danio_runa(runa)
+	return runa.danyo_ronda
 
 
 func _get_porcentaje_danio(runa: RunaInstancia, total: float) -> float:
 	if runa == null or total <= 0.0:
 		return 0.0
-	return _estado.get_danio_runa(runa) / total
+	return runa.danyo_ronda / total
+
+
+## Daño de la oleada de todas tus runas (anillo + reserva).
+func _get_danio_total_ronda() -> float:
+	var total: float = 0.0
+	for runa: RunaInstancia in _gestor_runas.get_runas_equipadas() + _estado.reserva:
+		if runa != null:
+			total += runa.danyo_ronda
+	return total
 
 
 # --- Render ----------------------------------------------------------------
@@ -635,7 +689,7 @@ func _refrescar() -> void:
 	for i: int in _tarjetas.size():
 		_refrescar_tarjeta(i)
 
-	var danio_total: float = _estado.get_danio_total()
+	var danio_total: float = _get_danio_total_ronda()
 	for i: int in _ranuras_anillo.size():
 		var runa: RunaInstancia = _gestor_runas.get_runa(i)
 		_ranuras_anillo[i].mostrar(runa, _describir_ranura_anillo(i),
@@ -674,6 +728,7 @@ func _refrescar() -> void:
 				+ "ACTIVA a su izquierda. Comprar una runa que ya tenés la FUSIONA. " \
 				+ "El candado conserva una oferta.\nNúcleo: " + _stats_nucleo.describir()
 
+	_refrescar_dps()
 	_reproducir_destellos()
 
 

@@ -153,9 +153,12 @@ func recibir_danio(danio: Danio) -> void:
 	if danio_a_vida > 0:
 		_health.take_damage(danio_a_vida)
 	queue_redraw()
-	# Medidor de daño: solo lo realmente quitado (sin "overkill").
-	EstadoPartida.registrar_danio(danio.fuente,
-			float(vida_antes - _health.current_health) + (escudo_antes - _escudo))
+	# Medidor de daño: solo lo realmente quitado (sin "overkill"); la baja
+	# cuenta para la runa del golpe final.
+	if danio.fuente != null:
+		var murio: bool = vida_antes > 0 and _health.current_health <= 0
+		danio.fuente.registrar_danyo(
+				float(vida_antes - _health.current_health) + (escudo_antes - _escudo), murio)
 
 	_flash.destellar()
 	_mostrar_numero(danio_a_vida if danio_a_vida > 0 else danio.cantidad,
@@ -254,8 +257,14 @@ func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:
 	var vida_antes: int = _health.current_health
 	_health.take_damage(cantidad)
 	var quitado: float = float(vida_antes - _health.current_health)
+	var murio: bool = vida_antes > 0 and _health.current_health <= 0
+	# La baja por quemadura es de la runa que más aportó a las llamas.
+	var principal: RunaInstancia = null
 	for fuente: RunaInstancia in reparto:
-		EstadoPartida.registrar_danio(fuente, quitado * float(reparto[fuente]))
+		if principal == null or float(reparto[fuente]) > float(reparto[principal]):
+			principal = fuente
+	for fuente: RunaInstancia in reparto:
+		fuente.registrar_danyo(quitado * float(reparto[fuente]), murio and fuente == principal)
 
 
 # --- Ataque a distancia ----------------------------------------------------

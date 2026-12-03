@@ -26,6 +26,16 @@ var copias: int = 1
 ## Glifos grabados sobre ESTA runa (se conservan al subir de nivel).
 var glifos: Array[GlifoMejoraData] = []
 
+# --- Métricas de daño (medidor de DPS) ---
+## Daño real infligido en la oleada actual / en toda la partida. Lo suma el
+## enemigo al recibir un golpe cuya `Danio.fuente` es esta instancia, así el
+## dato sigue a la runa aunque la muevas de ranura.
+var danyo_ronda: float = 0.0
+var danyo_total_partida: float = 0.0
+var bajas_ronda: int = 0
+## true si estuvo equipada al empezar la oleada (muestra 0 en vez de nada).
+var participo_ronda: bool = false
+
 
 static func crear(p_data: RunaData, p_nivel: int = 1) -> RunaInstancia:
 	var instancia := RunaInstancia.new()
@@ -70,6 +80,22 @@ func absorber(cantidad_copias: int = 1) -> bool:
 	if nivel != anterior:
 		nivel_subido.emit(nivel)
 	return nivel != anterior
+
+
+# --- Métricas ---------------------------------------------------------------
+
+func registrar_danyo(cantidad: float, es_baja: bool = false) -> void:
+	if cantidad > 0.0:
+		danyo_ronda += cantidad
+		danyo_total_partida += cantidad
+	if es_baja:
+		bajas_ronda += 1
+
+
+func reiniciar_metricas_ronda(equipada: bool = false) -> void:
+	danyo_ronda = 0.0
+	bajas_ronda = 0
+	participo_ronda = equipada
 
 
 # --- Glifos ------------------------------------------------------------------
