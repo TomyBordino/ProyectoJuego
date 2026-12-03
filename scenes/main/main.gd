@@ -19,7 +19,7 @@ func _ready() -> void:
 
 	_core.health_changed.connect(_hud.update_health)
 	_core.destroyed.connect(_on_core_destroyed)
-	_core.weapon.projectile_spawned.connect(_on_projectile_spawned)
+	_core.runas.proyectil_creado.connect(_on_projectile_spawned)
 	_spawner.enemy_spawned.connect(_on_enemy_spawned)
 
 	_hud.update_health(_core.health.current_health, _core.health.max_health)
@@ -38,7 +38,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	_enemies.add_child(enemy)
 
 
-func _on_projectile_spawned(projectile: Projectile) -> void:
+func _on_projectile_spawned(projectile: Node2D) -> void:
 	_projectiles.add_child(projectile)
 
 

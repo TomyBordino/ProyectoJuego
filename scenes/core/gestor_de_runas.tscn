@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/core/gestor_de_runas.gd" id="1_gestor"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_rango"]
+radius = 300.0
+
+[node name="GestorDeRunas" type="Node2D"]
+script = ExtResource("1_gestor")
+
+[node name="AreaDeteccion" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AreaDeteccion"]
+shape = SubResource("CircleShape2D_rango")

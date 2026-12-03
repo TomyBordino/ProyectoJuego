@@ -1,7 +1,7 @@
 class_name Core
 extends StaticBody2D
 ## El Núcleo Mágico: estático en el centro. Delega la vida en HealthComponent
-## y el ataque en AutoWeapon; solo re-emite señales hacia afuera.
+## y el ataque en GestorDeRunas; solo re-emite señales hacia afuera.
 
 signal health_changed(current: int, maximum: int)
 signal destroyed
@@ -10,7 +10,7 @@ signal destroyed
 @export var color: Color = Color(0.3, 0.8, 1.0)
 
 @onready var health: HealthComponent = $HealthComponent
-@onready var weapon: AutoWeapon = $AutoWeapon
+@onready var runas: GestorDeRunas = $GestorDeRunas
 
 
 func _ready() -> void:
@@ -28,7 +28,7 @@ func _on_health_changed(current: int, maximum: int) -> void:
 
 
 func _on_died() -> void:
-	weapon.set_active(false)
+	runas.set_activo(false)
 	destroyed.emit()
 
 
@@ -37,4 +37,4 @@ func _draw() -> void:
 	var hp_ratio: float = float(health.current_health) / float(health.max_health)
 	draw_circle(Vector2.ZERO, radius, color.darkened(0.6 * (1.0 - hp_ratio)))
 	# Radio de ataque (guía visual).
-	draw_arc(Vector2.ZERO, weapon.attack_range, 0.0, TAU, 64, Color(color, 0.2), 1.0)
+	draw_arc(Vector2.ZERO, runas.rango, 0.0, TAU, 64, Color(color, 0.2), 1.0)

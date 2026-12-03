@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_proyectil"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Bola de Fuego"
+descripcion = "Proyectil lento que golpea con fuerza."
+costo = 50
+cooldown = 1.2
+danio_base = 20
+elemento = 0
+escena_proyectil = ExtResource("2_proyectil")
+velocidad_proyectil = 380.0

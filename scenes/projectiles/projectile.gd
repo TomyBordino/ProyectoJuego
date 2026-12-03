@@ -15,8 +15,10 @@ var _damage: int = 10
 var _has_hit: bool = false
 
 
-func setup(start_position: Vector2, direction: Vector2, speed: float, damage: int) -> void:
+func setup(start_position: Vector2, direction: Vector2, speed: float, damage: int,
+		tint: Color = Color(1.0, 0.9, 0.3)) -> void:
 	_start_position = start_position
+	color = tint
 	_direction = direction.normalized()
 	_speed = speed
 	_damage = damage

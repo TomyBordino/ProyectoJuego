@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_proyectil"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Fragmento de Hielo"
+descripcion = "Esquirla helada rápida de daño moderado."
+costo = 40
+cooldown = 0.8
+danio_base = 8
+elemento = 1
+escena_proyectil = ExtResource("2_proyectil")
+velocidad_proyectil = 520.0

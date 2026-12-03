@@ -2,7 +2,11 @@
 
 [ext_resource type="Script" path="res://scenes/core/core.gd" id="1_core"]
 [ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
-[ext_resource type="PackedScene" path="res://scenes/core/auto_weapon.tscn" id="3_weapon"]
+[ext_resource type="PackedScene" path="res://scenes/core/gestor_de_runas.tscn" id="3_gestor"]
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="4_runa_data"]
+[ext_resource type="Resource" path="res://resources/runas/bola_de_fuego.tres" id="5_fuego"]
+[ext_resource type="Resource" path="res://resources/runas/fragmento_de_hielo.tres" id="6_hielo"]
+[ext_resource type="Resource" path="res://resources/runas/chispa.tres" id="7_rayo"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_core"]
 radius = 32.0
@@ -18,4 +22,5 @@ shape = SubResource("CircleShape2D_core")
 script = ExtResource("2_health")
 max_health = 100
 
-[node name="AutoWeapon" parent="." instance=ExtResource("3_weapon")]
+[node name="GestorDeRunas" parent="." instance=ExtResource("3_gestor")]
+runas_iniciales = Array[ExtResource("4_runa_data")]([ExtResource("5_fuego"), ExtResource("6_hielo"), ExtResource("7_rayo")])
