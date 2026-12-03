@@ -36,6 +36,7 @@ var _sin_danio: float = 0.0
 @onready var _flash: FlashComponent = $FlashComponent
 @onready var pulso: PulsoSobrecarga = $PulsoSobrecarga
 @onready var enfoque: EnfoquePrioridad = $EnfoquePrioridad
+@onready var energia: EnergiaNucleoVisual = $EnergiaNucleo
 
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func recargar_escudo() -> void:
 ## Aplica el núcleo elegido en el menú + mejoras permanentes.
 func aplicar_nucleo(nucleo: NucleoData, vida_extra: int, cantidad_ranuras: int) -> void:
 	color = nucleo.color
+	energia.set_color_primario(color)
 	health.set_max_health(nucleo.vida_base + vida_extra)
 	estadisticas.set_ranuras(cantidad_ranuras)
 	runas.reconfigurar(estadisticas.ranuras_desbloqueadas, nucleo.runas_iniciales)

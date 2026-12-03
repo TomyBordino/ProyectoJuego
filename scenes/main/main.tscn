@@ -22,12 +22,20 @@
 
 [sub_resource type="Environment" id="Environment_glow"]
 background_mode = 3
+background_canvas_max_layer = 0
 glow_enabled = true
-glow_intensity = 1.0
-glow_strength = 1.1
-glow_bloom = 0.05
-glow_blend_mode = 0
-glow_hdr_threshold = 0.9
+glow_levels/1 = 0.0
+glow_levels/2 = 0.6
+glow_levels/3 = 1.0
+glow_levels/4 = 0.5
+glow_levels/5 = 0.25
+glow_intensity = 0.8
+glow_strength = 1.0
+glow_bloom = 0.0
+glow_blend_mode = 1
+glow_hdr_threshold = 1.0
+glow_hdr_scale = 2.0
+glow_hdr_luminance_cap = 12.0
 
 [node name="Main" type="Node2D"]
 process_mode = 3

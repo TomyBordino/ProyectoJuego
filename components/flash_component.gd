@@ -1,8 +1,9 @@
 class_name FlashComponent
 extends Node
 ## Hace parpadear en blanco a su padre (CanvasItem con un ShaderMaterial que
-## use flash.gdshader). El material debe ser "Local to Scene" para que cada
-## instancia parpadee por separado.
+## use flash.gdshader o disolucion_enemigo.gdshader: ambos tienen `flash`).
+## Cada instancia necesita su propio material ("Local to Scene" o
+## `material.duplicate()` en _ready, como hace Enemy).
 
 @export var duracion: float = 0.08
 

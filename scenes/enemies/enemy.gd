@@ -52,6 +52,12 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 ## impulso de 450 desplaza ~100 px y se apaga suavemente.
 @export var friccion_empuje: float = 4.5
 
+@export_group("Disolución")
+## Duración de la disolución al morir (el nodo se libera al terminar).
+@export var duracion_disolucion: float = 0.35
+## Color del borde si el golpe final no tenía elemento.
+@export var color_disolucion_neutro: Color = Color(0.85, 0.9, 1.0)
+
 var _target: Node2D = null
 var _start_position: Vector2 = Vector2.ZERO
 var _dying: bool = false
@@ -63,6 +69,10 @@ var _escudo_maximo: float = 0.0
 var _empuje: Vector2 = Vector2.ZERO
 var _cooldown_ataque: float = 0.0
 var _direccion_fija: Vector2 = Vector2.ZERO
+## Elemento del último golpe recibido: tiñe el borde de la disolución.
+var _ultimo_elemento: int = Danio.SIN_ELEMENTO
+## Copia propia del material (disolución + flash): cada enemigo anima el suyo.
+var _material_disolucion: ShaderMaterial
 
 @onready var _health: HealthComponent = $HealthComponent
 @onready var _estados: EstadosComponent = $EstadosComponent
@@ -86,6 +96,11 @@ func _ready() -> void:
 	assert(data != null, "Enemy necesita un EnemigoData (usar setup()).")
 	global_position = _start_position
 	add_to_group(&"enemies")
+	# Duplicar el material: si no, un enemigo que se disuelve (o parpadea)
+	# arrastraría a todos los demás que comparten el recurso.
+	if material is ShaderMaterial:
+		material = material.duplicate()
+		_material_disolucion = material as ShaderMaterial
 
 	var forma := CircleShape2D.new()
 	forma.radius = data.radio
@@ -148,6 +163,7 @@ func _mover_hacia_objetivo(delta: float, limite: float) -> float:
 func recibir_danio(danio: Danio) -> void:
 	if _dying or danio.cantidad <= 0:
 		return
+	_ultimo_elemento = danio.elemento
 
 	if danio.empuje > 0.0:
 		aplicar_empuje(danio.direccion * danio.empuje)
@@ -267,6 +283,7 @@ func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:
 	# La quemadura va directo a la vida: atraviesa escudos.
 	if _dying:
 		return
+	_ultimo_elemento = RunaData.Elemento.FUEGO
 	_mostrar_numero(cantidad, DamageNumber.Tipo.QUEMADURA)
 	var vida_antes: int = _health.current_health
 	_health.take_damage(cantidad)
@@ -322,7 +339,37 @@ func _die(killed_by_player: bool) -> void:
 	_explotar_si_quemado(killed_by_player)
 	_contagiar_quemadura()
 	died.emit(self, killed_by_player)
-	queue_free()
+	_disolver()
+
+
+## Deja de ser un enemigo "jugable" (sin colisión, fuera del grupo, quieto)
+## y se disuelve en `duracion_disolucion` con un borde del color del
+## elemento que dio el golpe final. Recién ahí se libera.
+func _disolver() -> void:
+	remove_from_group(&"enemies")
+	set_deferred(&"monitoring", false)
+	set_deferred(&"monitorable", false)
+	_forma.set_deferred(&"disabled", true)
+	set_physics_process(false)
+	if _material_disolucion == null or duracion_disolucion <= 0.0:
+		queue_free()
+		return
+	var color_final: Color = get_color_disolucion()
+	_material_disolucion.set_shader_parameter(&"progreso", 0.0)
+	# Arranca casi blanco y se tiñe del elemento: se lee como "impacto -> elemento".
+	_material_disolucion.set_shader_parameter(&"color_borde", Color.WHITE)
+	var tween: Tween = create_tween().set_parallel(true)
+	tween.tween_property(_material_disolucion, ^"shader_parameter/progreso", 1.0,
+			duracion_disolucion).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(_material_disolucion, ^"shader_parameter/color_borde", color_final,
+			duracion_disolucion * 0.4)
+	tween.chain().tween_callback(queue_free)
+
+
+func get_color_disolucion() -> Color:
+	if _ultimo_elemento == Danio.SIN_ELEMENTO:
+		return color_disolucion_neutro
+	return RunaData.color_de_elemento(_ultimo_elemento as RunaData.Elemento)
 
 
 # --- Feedback visual -------------------------------------------------------
