@@ -7,7 +7,7 @@ extends Button
 
 const TAMANIO_TEXTO_DANIO: int = 11
 
-var _runa: RunaData = null
+var _runa: RunaInstancia = null
 var _danio: float = -1.0 ## < 0 = no mostrar medidor.
 var _porcentaje: float = 0.0
 
@@ -20,7 +20,7 @@ func _init() -> void:
 
 ## `danio` < 0 oculta el medidor (ranura vacía o modificador).
 ## `porcentaje`: 0..1 del daño total de la oleada.
-func mostrar(runa: RunaData, detalle: String, seleccionada: bool, danio: float = -1.0,
+func mostrar(runa: RunaInstancia, detalle: String, seleccionada: bool, danio: float = -1.0,
 		porcentaje: float = 0.0) -> void:
 	_runa = runa
 	_danio = danio if runa != null else -1.0
@@ -34,21 +34,23 @@ func mostrar(runa: RunaData, detalle: String, seleccionada: bool, danio: float =
 		_set_color_texto(Color(1.0, 1.0, 1.0, 0.35))
 		return
 
-	var titulo: String = "%s  Nv.%d" % [runa.nombre, runa.nivel]
+	var titulo: String = "%s  Nv.%d" % [runa.get_nombre(), runa.nivel]
 	text = titulo if detalle.is_empty() else "%s\n%s" % [titulo, detalle]
-	tooltip_text = "%s · Nivel %d (%s)\n%s\n%s" % [runa.nombre, runa.nivel,
-			NivelRunaUI.nombre_de_nivel(runa.nivel), runa.descripcion,
+	tooltip_text = "%s · Nivel %d (%s)\n%s\n%s" % [runa.get_nombre(), runa.nivel,
+			NivelRunaUI.nombre_de_nivel(runa.nivel), runa.data.descripcion,
 			TarjetaRuna.describir_stats(runa)]
+	var evolucion: String = TarjetaRuna.describir_evolucion(runa)
+	if not evolucion.is_empty():
+		tooltip_text += "\n" + evolucion
 	if _danio >= 0.0:
 		tooltip_text += "\nDaño última ronda: %s (%d%%)" % [formatear_miles(roundi(_danio)),
 				roundi(_porcentaje * 100.0)]
 	_set_color_texto(runa.get_color())
 
 
-## Efecto de fusión: destello y rebote.
+## Efecto de fusión: escala 1.0 -> 1.25 -> 1.0 con destello dorado.
 func destellar() -> void:
-	if _runa != null:
-		NivelRunaUI.destellar(self, _runa.nivel)
+	NivelRunaUI.destellar(self)
 
 
 func _aplicar_estilos() -> void:

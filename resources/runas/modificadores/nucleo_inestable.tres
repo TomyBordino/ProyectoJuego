@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "nucleo_inestable"
 tipo = 1
 nombre = "Núcleo Inestable"
 descripcion = "+60% de daño a la runa activa a su izquierda, pero cada disparo cuesta 1 de vida del Núcleo."

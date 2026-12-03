@@ -18,6 +18,8 @@ var lanzador: GestorDeRunas = null
 var ranura: int = -1
 ## Las réplicas (Eco) son gratis y no pueden generar más réplicas.
 var es_replica: bool = false
+## Nivel de la runa que lanzó el hechizo (1..3). En 3 se activa su evolución.
+var nivel_origen: int = 1
 
 var _eco_resuelto: bool = false
 

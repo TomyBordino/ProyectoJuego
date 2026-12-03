@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "orbe_gravitatorio"
 nombre = "Orbe Gravitatorio"
 descripcion = "Proyectil lento que atraviesa enemigos y atrae a los cercanos mientras avanza."
 costo = 70
@@ -16,5 +17,6 @@ velocidad_proyectil = 140.0
 alcance = 320.0
 empuje = 0.0
 evolucion = 6
+nombre_evolucion = "Singularidad"
 descripcion_evolucion = "Al desaparecer colapsa: implosión con x2 daño en su radio de atracción."
 escena_proyectil = ExtResource("2_escena")

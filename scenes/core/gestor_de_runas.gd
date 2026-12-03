@@ -12,22 +12,29 @@ extends Node2D
 ##
 ## Una ranura vacía o una ACTIVA cortan la cadena.
 ##
+## Las ranuras guardan RunaInstancia (plantilla RunaData + nivel). Al
+## disparar se usan sus valores actuales (obtener_danyo_actual() y
+## obtener_cooldown_actual()) y el nivel viaja al proyectil (nivel_origen).
+##
 ## Interacción del jugador:
 ## - `objetivo_prioritario` (Enfoque de Prioridad): si está vivo y dentro
 ##   del alcance de una runa, esa runa le dispara antes que al más cercano.
 ## - `acelerar_recarga()` (Pulso de Sobrecarga): las recargas avanzan más
 ##   rápido durante unos segundos.
 
-signal runa_equipada(ranura: int, runa: RunaData)
-signal runa_desequipada(ranura: int, runa: RunaData)
-signal runa_lanzada(ranura: int, runa: RunaData, objetivo: Node2D)
+signal runa_equipada(ranura: int, runa: RunaInstancia)
+signal runa_desequipada(ranura: int, runa: RunaInstancia)
+signal runa_lanzada(ranura: int, runa: RunaInstancia, objetivo: Node2D)
+## Una runa equipada absorbió una copia y subió de nivel.
+signal runa_fusionada(ranura: int, runa: RunaInstancia)
 signal proyectil_creado(proyectil: Node2D)
 ## Se emite cada vez que cambia el anillo (útil para refrescar la UI).
 signal estadisticas_recalculadas
 signal objetivo_prioritario_cambiado(enemigo: Enemy)
 
 @export_range(1, 12) var cantidad_ranuras: int = 6
-## Puede contener huecos vacíos (<empty>) para dejar ranuras libres.
+## Plantillas. Puede contener huecos vacíos (<empty>) para dejar ranuras
+## libres. Se convierten en RunaInstancia Nv.1 al configurar.
 @export var runas_iniciales: Array[RunaData] = []
 ## Alcance por defecto. El área de detección crece hasta el mayor `alcance`
 ## de las runas equipadas (p. ej. Lanza Prismática).
@@ -36,7 +43,7 @@ signal objetivo_prioritario_cambiado(enemigo: Enemy)
 ## false: solo cuenta el modificador inmediatamente a la derecha de la ACTIVA.
 @export var encadenar_modificadores: bool = true
 
-var _ranuras: Array[RunaData] = []
+var _ranuras: Array[RunaInstancia] = []
 var _estadisticas: Array[EstadisticasHechizo] = [] ## Solo en ranuras ACTIVA.
 ## Por modificador: índices de las ACTIVAS que potencia (vacío = ninguna).
 ## Normalmente 0 o 1; con la reliquia Anillo Espejado pueden ser 2.
@@ -115,8 +122,7 @@ func reconfigurar(cantidad: int, runas: Array[RunaData]) -> void:
 		arreglo.resize(cantidad_ranuras)
 	_cooldowns_restantes.fill(0.0)
 	for i: int in mini(runas.size(), cantidad_ranuras):
-		# Instancia propia: el nivel de esta copia no afecta al .tres.
-		_ranuras[i] = runas[i].instanciar() if runas[i] != null else null
+		_ranuras[i] = RunaInstancia.crear(runas[i]) if runas[i] != null else null
 	_recalcular_estadisticas()
 
 
@@ -125,10 +131,10 @@ func set_bonus_por_elemento(bonus: Dictionary) -> void:
 	_recalcular_estadisticas()
 
 
-func equipar_runa(runa: RunaData, ranura: int) -> bool:
+func equipar_runa(runa: RunaInstancia, ranura: int) -> bool:
 	if runa == null or not _es_ranura_valida(ranura):
 		return false
-	var anterior: RunaData = _ranuras[ranura]
+	var anterior: RunaInstancia = _ranuras[ranura]
 	if anterior != null:
 		runa_desequipada.emit(ranura, anterior)
 	_ranuras[ranura] = runa
@@ -138,17 +144,17 @@ func equipar_runa(runa: RunaData, ranura: int) -> bool:
 	return true
 
 
-func equipar_en_ranura_libre(runa: RunaData) -> int:
+func equipar_en_ranura_libre(runa: RunaInstancia) -> int:
 	var libre: int = _ranuras.find(null)
 	if libre != -1:
 		equipar_runa(runa, libre)
 	return libre
 
 
-func desequipar_runa(ranura: int) -> RunaData:
+func desequipar_runa(ranura: int) -> RunaInstancia:
 	if not _es_ranura_valida(ranura) or _ranuras[ranura] == null:
 		return null
-	var runa: RunaData = _ranuras[ranura]
+	var runa: RunaInstancia = _ranuras[ranura]
 	_ranuras[ranura] = null
 	_recalcular_estadisticas()
 	runa_desequipada.emit(ranura, runa)
@@ -159,7 +165,7 @@ func desequipar_runa(ranura: int) -> RunaData:
 func intercambiar_ranuras(a: int, b: int) -> void:
 	if not _es_ranura_valida(a) or not _es_ranura_valida(b) or a == b:
 		return
-	var temporal: RunaData = _ranuras[a]
+	var temporal: RunaInstancia = _ranuras[a]
 	_ranuras[a] = _ranuras[b]
 	_ranuras[b] = temporal
 	var cooldown_temporal: float = _cooldowns_restantes[a]
@@ -168,14 +174,36 @@ func intercambiar_ranuras(a: int, b: int) -> void:
 	_recalcular_estadisticas()
 
 
-func get_runa(ranura: int) -> RunaData:
+func get_runa(ranura: int) -> RunaInstancia:
 	return _ranuras[ranura] if _es_ranura_valida(ranura) else null
 
 
-func get_runas_equipadas() -> Array[RunaData]:
-	var equipadas: Array[RunaData] = []
-	equipadas.assign(_ranuras.filter(func(r: RunaData) -> bool: return r != null))
+func get_runas_equipadas() -> Array[RunaInstancia]:
+	var equipadas: Array[RunaInstancia] = []
+	equipadas.assign(_ranuras.filter(func(r: RunaInstancia) -> bool: return r != null))
 	return equipadas
+
+
+# --- Fusión ----------------------------------------------------------------
+
+## Primera ranura cuya runa puede absorber una copia de `data` (mismo id y
+## Nv.1 o Nv.2), o -1.
+func buscar_ranura_fusionable(data: RunaData) -> int:
+	for i: int in cantidad_ranuras:
+		if _ranuras[i] != null and _ranuras[i].puede_absorber(data):
+			return i
+	return -1
+
+
+## La runa de `ranura` absorbe `copias` copias de sí misma (compra en la
+## tienda o fusión con otra instancia). Emite `runa_fusionada`.
+func fusionar_en_ranura(ranura: int, copias: int = 1) -> bool:
+	var runa: RunaInstancia = get_runa(ranura)
+	if runa == null or not runa.absorber(copias):
+		return false
+	_recalcular_estadisticas()
+	runa_fusionada.emit(ranura, runa)
+	return true
 
 
 ## Estadísticas finales (con modificadores) de una ACTIVA, o null.
@@ -288,12 +316,14 @@ func _recalcular_estadisticas() -> void:
 			ReliquiaData.Efecto.MODIFICADORES_BIDIRECCIONALES)
 
 	for i: int in cantidad_ranuras:
-		var runa: RunaData = _ranuras[i]
+		var runa: RunaInstancia = _ranuras[i]
 		if runa == null or not runa.es_activa():
 			continue
 
+		# Daño y recarga ya escalados por nivel (obtener_danyo_actual /
+		# obtener_cooldown_actual); después se suman los modificadores.
 		var stats: EstadisticasHechizo = runa.crear_estadisticas()
-		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.elemento), 0.0))
+		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.data.elemento), 0.0))
 		var aplicados: Dictionary = {} # Evita aplicar 2 veces el mismo modificador.
 		# Hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
 		_aplicar_cadena(i, stats, 1, aplicados)
@@ -314,7 +344,7 @@ func _aplicar_cadena(origen: int, stats: EstadisticasHechizo, sentido: int,
 		aplicados: Dictionary) -> void:
 	var j: int = _avanzar(origen, sentido)
 	while j != origen:
-		var vecina: RunaData = _ranuras[j]
+		var vecina: RunaInstancia = _ranuras[j]
 		if vecina == null or not vecina.es_modificador():
 			return
 		if not aplicados.has(j):
@@ -345,8 +375,9 @@ func _pagar_costo(stats: EstadisticasHechizo) -> bool:
 
 
 func _lanzar(ranura: int, objetivo: Enemy, es_replica: bool = false) -> void:
-	var runa: RunaData = _ranuras[ranura]
+	var runa: RunaInstancia = _ranuras[ranura]
 	var stats: EstadisticasHechizo = _estadisticas[ranura]
+	# RunaInstancia.lanzar pasa su nivel a cada hechizo (nivel_origen).
 	for nodo: Node2D in runa.lanzar(global_position, objetivo, stats, self, ranura, es_replica):
 		proyectil_creado.emit(nodo)
 	runa_lanzada.emit(ranura, runa, objetivo)

@@ -11,6 +11,7 @@ extends Area2D
 ##
 ## Evoluciones de Nivel 3 que resuelve el proyectil (ver RunaData.Evolucion):
 ##   CHARCO_LAVA (por impacto), NOVA_GLACIAL (por impacto), COLAPSO (al final).
+## Se activan solo si `nivel_origen == 3` (lo asigna RunaData.lanzar()).
 
 @export var radius: float = 5.0
 @export var lifetime: float = 2.0 ## Se reinicia en cada rebote.
@@ -28,6 +29,8 @@ extends Area2D
 @export var multiplicador_colapso: float = 2.0
 
 var color: Color = Color(1.0, 0.9, 0.3)
+## Nivel de la runa que disparó este proyectil (1..3).
+var nivel_origen: int = 1
 
 var _contexto: ContextoHechizo
 var _stats: EstadisticasHechizo
@@ -125,14 +128,21 @@ func _terminar() -> void:
 	if _terminado and is_queued_for_deletion():
 		return
 	_terminado = true
-	if _stats.tiene_evolucion(RunaData.Evolucion.COLAPSO):
+	if _evolucion_activa(RunaData.Evolucion.COLAPSO):
 		_colapsar()
 	queue_free()
 
 
 # --- Evoluciones (Nv. 3) -----------------------------------------------------
 
+## true si el proyectil viene de una runa Nv.3 con esa evolución.
+func _evolucion_activa(evolucion: RunaData.Evolucion) -> bool:
+	return nivel_origen == RunaData.NIVEL_MAXIMO and _stats.evolucion == evolucion
+
+
 func _aplicar_evolucion_impacto(punto: Vector2) -> void:
+	if nivel_origen != RunaData.NIVEL_MAXIMO:
+		return
 	match _stats.evolucion:
 		RunaData.Evolucion.CHARCO_LAVA:
 			var charco := CharcoLava.new()

@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "arco_voltaico"
 nombre = "Arco Voltaico"
 descripcion = "Rayo instantáneo que salta entre 2 enemigos cercanos. Sobre Escarcha provoca Sobrecarga."
 costo = 60
@@ -15,5 +16,6 @@ rebotes = 2
 alcance = 280.0
 empuje = 40.0
 evolucion = 2
+nombre_evolucion = "Tormenta Encadenada"
 descripcion_evolucion = "El rayo salta al doble de enemigos."
 escena_proyectil = ExtResource("2_escena")

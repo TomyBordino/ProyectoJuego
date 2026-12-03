@@ -11,7 +11,7 @@ extends Node2D
 @export var fraccion_danio: float = 0.35
 
 var _danio_tick: int = 1
-var _fuente: RunaData = null
+var _fuente: RunaInstancia = null
 var _color: Color = RunaData.color_de_elemento(RunaData.Elemento.FUEGO)
 var _tiempo: float = 0.0
 var _tick_restante: float = 0.0

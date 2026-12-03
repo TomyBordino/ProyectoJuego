@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "chispa_ignea"
 nombre = "Chispa Ígnea"
 descripcion = "Disparo rápido de recarga corta. Cada impacto aplica 1 carga de Quemadura."
 costo = 45
@@ -15,5 +16,6 @@ velocidad_proyectil = 780.0
 alcance = 300.0
 empuje = 60.0
 evolucion = 1
+nombre_evolucion = "Corazón Volcánico"
 descripcion_evolucion = "Cada impacto deja un charco de lava que quema a quien lo pise."
 escena_proyectil = ExtResource("2_escena")

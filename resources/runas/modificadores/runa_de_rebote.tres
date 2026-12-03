@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "runa_de_rebote"
 tipo = 1
 nombre = "Runa de Rebote"
 descripcion = "Los proyectiles de la runa activa a su izquierda rebotan +2 veces en enemigos cercanos."

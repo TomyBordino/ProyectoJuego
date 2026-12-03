@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "acelerador_de_flujo"
 tipo = 1
 nombre = "Acelerador de Flujo"
 descripcion = "Reduce la recarga de la runa activa a su izquierda un 20%."

@@ -87,16 +87,20 @@ static func _puntos_estrella(centro: Vector2, radio: float) -> PackedVector2Arra
 
 # --- Fusión ----------------------------------------------------------------
 
-## Destello sobre un Control: escala y brillo que vuelven a la normalidad.
-static func destellar(control: Control, nivel: int) -> void:
-	var color: Color = color_de_nivel(nivel)
-	control.pivot_offset = control.size * 0.5
-	control.scale = Vector2.ONE * 1.3
-	control.modulate = Color(1.0 + color.r * 2.0, 1.0 + color.g * 2.0, 1.0 + color.b * 2.0)
-	var tween: Tween = control.create_tween().set_parallel()
-	tween.tween_property(control, "scale", Vector2.ONE, 0.45) \
-			.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(control, "modulate", Color.WHITE, 0.6)
+## Fusión: escala 1.0 -> 1.25 -> 1.0 y destello dorado que se apaga.
+static func destellar(control: Control) -> void:
+	control.pivot_offset = control.size * 0.5 # Escalar desde el centro.
+	control.scale = Vector2.ONE
+	var dorado := Color(1.0 + COLOR_ORO.r * 2.0, 1.0 + COLOR_ORO.g * 2.0, 1.0 + COLOR_ORO.b)
+	var tween: Tween = control.create_tween()
+	# Subida rápida (escala + destello a la vez)...
+	tween.tween_property(control, "scale", Vector2.ONE * 1.25, 0.12) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(control, "modulate", dorado, 0.12)
+	# ...y vuelta suave a la normalidad.
+	tween.tween_property(control, "scale", Vector2.ONE, 0.3) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(control, "modulate", Color.WHITE, 0.45)
 
 
 ## Texto "¡FUSIÓN!" que sube y se desvanece sobre `sobre`.

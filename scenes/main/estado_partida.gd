@@ -11,6 +11,8 @@ extends Node
 
 signal esencia_cambiada(esencia: int)
 signal reserva_cambiada
+## Una runa de la reserva absorbió una copia y subió de nivel.
+signal runa_fusionada(indice: int, runa: RunaInstancia)
 signal reliquias_cambiadas
 
 ## Tope de Esencia por visita a la tienda del Cáliz de la Usura.
@@ -22,9 +24,9 @@ static var actual: EstadoPartida = null
 @export_range(1, 12) var tamanio_reserva: int = 4
 
 var esencia: int = 0
-var reserva: Array[RunaData] = []
+var reserva: Array[RunaInstancia] = []
 var reliquias: Array[ReliquiaData] = []
-## Instancia de RunaData -> daño infligido en la oleada actual. Por
+## RunaInstancia -> daño infligido en la oleada actual. Por
 ## instancia y no por ranura: si movés la runa en la tienda, su daño la sigue.
 var danio_por_runa: Dictionary = {}
 
@@ -66,12 +68,12 @@ func agregar_esencia(cantidad: int) -> void:
 
 # --- Reserva ---------------------------------------------------------------
 
-func get_runa_reserva(indice: int) -> RunaData:
+func get_runa_reserva(indice: int) -> RunaInstancia:
 	return reserva[indice] if indice >= 0 and indice < reserva.size() else null
 
 
 ## Pone (o con null, quita) una runa en una casilla de la reserva.
-func set_runa_reserva(indice: int, runa: RunaData) -> void:
+func set_runa_reserva(indice: int, runa: RunaInstancia) -> void:
 	if indice < 0 or indice >= reserva.size():
 		return
 	reserva[indice] = runa
@@ -82,13 +84,30 @@ func indice_reserva_libre() -> int:
 	return reserva.find(null)
 
 
+## Índice de la reserva cuya runa puede absorber una copia de `data`, o -1.
+func buscar_reserva_fusionable(data: RunaData) -> int:
+	for i: int in reserva.size():
+		if reserva[i] != null and reserva[i].puede_absorber(data):
+			return i
+	return -1
+
+
+func fusionar_en_reserva(indice: int, copias: int = 1) -> bool:
+	var runa: RunaInstancia = get_runa_reserva(indice)
+	if runa == null or not runa.absorber(copias):
+		return false
+	reserva_cambiada.emit()
+	runa_fusionada.emit(indice, runa)
+	return true
+
+
 # --- Medidor de daño -----------------------------------------------------------
 
 func reiniciar_registro_danio() -> void:
 	danio_por_runa.clear()
 
 
-func get_danio_runa(runa: RunaData) -> float:
+func get_danio_runa(runa: RunaInstancia) -> float:
 	return float(danio_por_runa.get(runa, 0.0))
 
 
@@ -100,7 +119,7 @@ func get_danio_total() -> float:
 
 
 ## Lo llaman los enemigos al recibir daño. Ignora golpes sin runa de origen.
-static func registrar_danio(runa: RunaData, cantidad: float) -> void:
+static func registrar_danio(runa: RunaInstancia, cantidad: float) -> void:
 	if actual == null or runa == null or cantidad <= 0.0:
 		return
 	actual.danio_por_runa[runa] = actual.get_danio_runa(runa) + cantidad

@@ -34,7 +34,7 @@ func _draw() -> void:
 	var fuente: Font = ThemeDB.fallback_font
 	for i: int in gestor.cantidad_ranuras:
 		var centro: Vector2 = get_posicion_ranura(i)
-		var runa: RunaData = gestor.get_runa(i)
+		var runa: RunaInstancia = gestor.get_runa(i)
 
 		if runa == null:
 			draw_arc(centro, radio_ranura, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.2), 1.5)
@@ -50,7 +50,7 @@ func _draw() -> void:
 			var vinculado: bool = gestor.get_ranura_potenciada(i) != -1
 			var color_mod: Color = runa.get_color() if vinculado else Color(0.4, 0.4, 0.45)
 			draw_circle(centro, radio_ranura, color_mod)
-			draw_string(fuente, centro + Vector2(-radio_ranura, 4.0), runa.nombre.left(1),
+			draw_string(fuente, centro + Vector2(-radio_ranura, 4.0), runa.get_nombre().left(1),
 					HORIZONTAL_ALIGNMENT_CENTER, radio_ranura * 2.0, 12, Color(0.1, 0.1, 0.15))
 
 		if runa != null and runa.nivel > 1:

@@ -11,7 +11,7 @@ extends Node
 ## El componente solo calcula; el enemigo aplica el daño y la detonación.
 
 signal estados_cambiados
-## `reparto`: {RunaData: fracción} de quién aplicó cada carga (medidor de daño).
+## `reparto`: {RunaInstancia: fracción} de quién aplicó cada carga (medidor de daño).
 signal danio_periodico(cantidad: int, reparto: Dictionary)
 
 @export_group("Quemadura")
@@ -27,7 +27,7 @@ signal danio_periodico(cantidad: int, reparto: Dictionary)
 
 var _quemadura_dps: Array[float] = []
 var _quemadura_restante: Array[float] = []
-var _quemadura_fuente: Array[RunaData] = [] ## null = sin dueño (contagio).
+var _quemadura_fuente: Array[RunaInstancia] = [] ## null = sin dueño (contagio).
 var _tick_restante: float = 0.0
 var _danio_acumulado: float = 0.0
 var _escarcha_restante: float = 0.0
@@ -90,7 +90,7 @@ func get_dps_quemadura() -> float:
 	return total
 
 
-func agregar_quemadura(dps: float, fuente: RunaData = null) -> void:
+func agregar_quemadura(dps: float, fuente: RunaInstancia = null) -> void:
 	if dps <= 0.0:
 		return
 	if _quemadura_dps.size() >= max_stacks_quemadura:
@@ -121,7 +121,7 @@ func _get_reparto_quemadura() -> Dictionary:
 	if total <= 0.0:
 		return reparto
 	for i: int in _quemadura_dps.size():
-		var fuente: RunaData = _quemadura_fuente[i]
+		var fuente: RunaInstancia = _quemadura_fuente[i]
 		if fuente != null:
 			reparto[fuente] = float(reparto.get(fuente, 0.0)) + _quemadura_dps[i] / total
 	return reparto

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "catalizador_termico"
 tipo = 1
 nombre = "Catalizador Térmico"
 descripcion = "La runa activa a su izquierda hace +40% de daño a enemigos con Quemadura o Escarcha."

@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "lanza_prismatica"
 nombre = "Lanza Prismática"
 descripcion = "Disparo de largo alcance. +50% de probabilidad de crítico contra enemigos con Quemadura o Escarcha."
 costo = 75
@@ -19,5 +20,6 @@ probabilidad_critico = 0.1
 multiplicador_critico = 2.5
 bonus_critico_vs_afectados = 0.5
 evolucion = 4
+nombre_evolucion = "Lanza del Firmamento"
 descripcion_evolucion = "Atraviesa a TODOS los enemigos en su camino."
 escena_proyectil = ExtResource("2_escena")

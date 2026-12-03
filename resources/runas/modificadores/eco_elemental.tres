@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "eco_elemental"
 tipo = 1
 nombre = "Eco Elemental"
 descripcion = "Al impactar, la runa activa a su izquierda tiene 25% de probabilidad de lanzar una réplica gratuita."

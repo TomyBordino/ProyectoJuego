@@ -7,8 +7,8 @@ extends RefCounted
 var elemento: RunaData.Elemento = RunaData.Elemento.FUEGO
 var nivel: int = 1
 ## Runa (instancia) que generó estas stats: atribuye el daño en el medidor.
-var runa: RunaData = null
-## Evolución de Nivel 3 activa (NINGUNA si la runa no está evolucionada).
+var runa: RunaInstancia = null
+## Evolución de la plantilla. Solo está ACTIVA si `nivel` es 3.
 var evolucion: RunaData.Evolucion = RunaData.Evolucion.NINGUNA
 var color: Color = Color.WHITE
 var cooldown: float = 1.0
@@ -42,7 +42,7 @@ func get_danio() -> int:
 
 
 func tiene_evolucion(valor: RunaData.Evolucion) -> bool:
-	return evolucion == valor
+	return nivel >= RunaData.NIVEL_MAXIMO and evolucion == valor
 
 
 func get_cooldown() -> float:

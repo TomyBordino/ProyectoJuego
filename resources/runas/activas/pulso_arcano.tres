@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "pulso_arcano"
 nombre = "Pulso Arcano"
 descripcion = "Onda circular alrededor del Núcleo que empuja a los enemigos cercanos hacia atrás."
 costo = 55
@@ -15,5 +16,6 @@ alcance = 170.0
 empuje = 650.0
 probabilidad_critico = 0.0
 evolucion = 5
+nombre_evolucion = "Doble Latido Arcano"
 descripcion_evolucion = "Emite una segunda onda inmediatamente después de la primera."
 escena_proyectil = ExtResource("2_escena")

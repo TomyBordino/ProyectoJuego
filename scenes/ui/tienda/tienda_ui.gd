@@ -2,20 +2,23 @@ class_name TiendaUI
 extends CanvasLayer
 ## Tienda entre oleadas.
 ##
-## - 3 ofertas aleatorias del catálogo `runas_disponibles`.
+## - 3 ofertas aleatorias del catálogo `runas_disponibles` (plantillas).
 ## - Reroll con costo creciente (se reinicia en cada visita).
 ## - Barra del anillo + reserva: clic en una runa para seleccionarla y clic
 ##   en otra ranura para moverla/intercambiarla. "Vender" devuelve Esencia.
-## - FUSIÓN automática: dos runas idénticas del mismo nivel (en el anillo o
-##   en la reserva) se combinan en una del nivel siguiente (máx. 3). Si ya
-##   tenés una copia, podés comprar otra aunque la reserva esté llena.
+## - FUSIÓN: si una oferta tiene el mismo `id` que una runa tuya de Nv.1 o
+##   Nv.2 (primero el anillo, después la reserva), la tarjeta muestra el
+##   badge "FUSIÓN" y se puede comprar aunque no haya lugar: la copia se
+##   absorbe y la runa sube un nivel. Dos instancias repetidas que ya tengas
+##   también se fusionan solas.
+## - Al recibir `runa_fusionada` (de GestorDeRunas o EstadoPartida) la
+##   ranura hace un Tween de escala 1.0 -> 1.25 -> 1.0 con destello dorado.
 ##
+## Lo equipado y la reserva son RunaInstancia; las ofertas son RunaData.
 ## No guarda estado de la run: lee y escribe en EstadoPartida y
 ## GestorDeRunas, que recibe en configurar().
 
 signal siguiente_oleada_presionada
-## Tras cada fusión (útil para logros, estadísticas o tutoriales).
-signal runas_fusionadas(resultado: RunaData)
 
 enum Origen { NINGUNO, ANILLO, RESERVA }
 
@@ -47,11 +50,11 @@ var _sel_indice: int = -1
 var _tarjetas: Array[TarjetaRuna] = []
 var _ranuras_anillo: Array[RanuraUI] = []
 var _ranuras_reserva: Array[RanuraUI] = []
-## Ubicaciones fusionadas que esperan su destello tras el próximo refresco.
+## Fusiones que esperan su animación tras el próximo refresco.
 var _destellos_pendientes: Array[Vector2i] = []
 var _sonido_fusion: AudioStreamPlayer
 ## Runas que estaban en el anillo al terminar la oleada (medidor de daño).
-var _runas_de_la_oleada: Array[RunaData] = []
+var _runas_de_la_oleada: Array[RunaInstancia] = []
 
 @onready var _titulo: Label = %Titulo
 @onready var _esencia_label: Label = %EsenciaLabel
@@ -80,6 +83,8 @@ func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas) -> void:
 	_estado = estado
 	_gestor_runas = gestor_runas
 	_estado.esencia_cambiada.connect(func(_esencia: int) -> void: _refrescar())
+	_gestor_runas.runa_fusionada.connect(_on_runa_fusionada.bind(Origen.ANILLO))
+	_estado.runa_fusionada.connect(_on_runa_fusionada.bind(Origen.RESERVA))
 
 	for i: int in cantidad_ofertas:
 		var tarjeta := ESCENA_TARJETA.instantiate() as TarjetaRuna
@@ -107,9 +112,9 @@ func cerrar() -> void:
 	hide()
 
 
-## Una runa fusionada vale lo que las copias que la formaron (1, 2 o 4).
-func get_precio_venta(runa: RunaData) -> int:
-	return floori(runa.costo * runa.get_copias_equivalentes() * porcentaje_venta)
+## Una runa fusionada vale lo que las copias que la formaron.
+func get_precio_venta(runa: RunaInstancia) -> int:
+	return floori(runa.data.costo * runa.copias * porcentaje_venta)
 
 
 # --- Ofertas ---------------------------------------------------------------
@@ -139,20 +144,19 @@ func get_precio_oferta(indice: int) -> int:
 func _on_comprar_presionado(indice: int) -> void:
 	if indice >= _ofertas.size() or _ofertas[indice] == null:
 		return
-	var runa: RunaData = _ofertas[indice]
+	var plantilla: RunaData = _ofertas[indice]
+	var destino: Vector2i = _buscar_destino_fusion(plantilla)
 	var libre: int = _estado.indice_reserva_libre()
-	var par: Vector2i = _buscar_par(runa)
-	if libre == -1 and par == SIN_UBICACION:
-		return
+	if destino == SIN_UBICACION and libre == -1:
+		return # Sin lugar y sin fusión posible.
 	if not _estado.gastar_esencia(get_precio_oferta(indice)):
 		return
 	_ofertas[indice] = null
-	var nueva: RunaData = runa.instanciar() # Copia propia: el .tres no cambia.
-	if par != SIN_UBICACION:
-		_fusionar_en(par, nueva) # No ocupa lugar en la reserva.
+	if destino != SIN_UBICACION:
+		_fusionar_en(destino, 1) # La copia se absorbe: no ocupa lugar.
 	else:
-		_estado.set_runa_reserva(libre, nueva)
-	_resolver_fusiones() # Cascada: Nv.2 + Nv.2 -> Nv.3.
+		_estado.set_runa_reserva(libre, RunaInstancia.crear(plantilla))
+	_resolver_fusiones()
 	_refrescar()
 
 
@@ -166,9 +170,33 @@ func _on_reroll_presionado() -> void:
 
 # --- Fusión ------------------------------------------------------------------
 
-## Fusiona todos los pares posibles hasta que no quede ninguno. El anillo
-## tiene prioridad: la runa resultante queda en la ranura de la copia que
-## estaba equipada (o en la primera de la reserva).
+## Dónde se absorbería una copia de `plantilla`: la primera runa con el
+## mismo id y Nv.1 o Nv.2, priorizando el anillo. SIN_UBICACION si no hay.
+func _buscar_destino_fusion(plantilla: RunaData) -> Vector2i:
+	if plantilla == null:
+		return SIN_UBICACION
+	var ranura: int = _gestor_runas.buscar_ranura_fusionable(plantilla)
+	if ranura != -1:
+		return Vector2i(Origen.ANILLO, ranura)
+	var indice: int = _estado.buscar_reserva_fusionable(plantilla)
+	if indice != -1:
+		return Vector2i(Origen.RESERVA, indice)
+	return SIN_UBICACION
+
+
+## La runa en `ubicacion` absorbe `copias` copias. GestorDeRunas o
+## EstadoPartida emiten `runa_fusionada`, que dispara la animación.
+func _fusionar_en(ubicacion: Vector2i, copias: int) -> void:
+	match ubicacion.x:
+		Origen.ANILLO:
+			_gestor_runas.fusionar_en_ranura(ubicacion.y, copias)
+		Origen.RESERVA:
+			_estado.fusionar_en_reserva(ubicacion.y, copias)
+
+
+## Si tenés dos instancias con el mismo id (ninguna en Nv.3), la primera
+## (anillo antes que reserva) absorbe a la otra. Repite hasta que no quede
+## ningún par.
 func _resolver_fusiones() -> void:
 	var hubo_fusion: bool = true
 	while hubo_fusion:
@@ -178,37 +206,14 @@ func _resolver_fusiones() -> void:
 func _fusionar_primer_par() -> bool:
 	var ubicaciones: Array[Vector2i] = _get_ubicaciones_ocupadas()
 	for a: int in ubicaciones.size():
-		var runa_a: RunaData = _obtener_en(ubicaciones[a])
+		var runa_a: RunaInstancia = _obtener_en(ubicaciones[a])
 		for b: int in range(a + 1, ubicaciones.size()):
-			var runa_b: RunaData = _obtener_en(ubicaciones[b])
+			var runa_b: RunaInstancia = _obtener_en(ubicaciones[b])
 			if runa_a.puede_fusionarse_con(runa_b):
 				_poner(ubicaciones[b].x as Origen, ubicaciones[b].y, null)
-				_fusionar_en(ubicaciones[a], runa_b)
+				_fusionar_en(ubicaciones[a], runa_b.copias)
 				return true
 	return false
-
-
-## Sube de nivel la runa en `ubicacion`, consumiendo `consumida`.
-func _fusionar_en(ubicacion: Vector2i, consumida: RunaData) -> void:
-	var actual: RunaData = _obtener_en(ubicacion)
-	if actual == null or not actual.puede_fusionarse_con(consumida):
-		return
-	var resultado: RunaData = actual.crear_nivel_superior()
-	_poner(ubicacion.x as Origen, ubicacion.y, resultado)
-	if _sel_origen != Origen.NINGUNO:
-		_deseleccionar() # La selección pudo haber desaparecido.
-	_destellos_pendientes.append(ubicacion)
-	runas_fusionadas.emit(resultado)
-
-
-## Dónde está la copia con la que se fusionaría `runa` (o SIN_UBICACION).
-func _buscar_par(runa: RunaData) -> Vector2i:
-	if runa == null:
-		return SIN_UBICACION
-	for ubicacion: Vector2i in _get_ubicaciones_ocupadas():
-		if runa.puede_fusionarse_con(_obtener_en(ubicacion)):
-			return ubicacion
-	return SIN_UBICACION
 
 
 ## Primero el anillo, después la reserva.
@@ -223,19 +228,28 @@ func _get_ubicaciones_ocupadas() -> Array[Vector2i]:
 	return ubicaciones
 
 
-func _obtener_en(ubicacion: Vector2i) -> RunaData:
+func _obtener_en(ubicacion: Vector2i) -> RunaInstancia:
 	return _obtener(ubicacion.x as Origen, ubicacion.y)
 
 
-## Destello + texto flotante + sonido sobre cada ranura recién fusionada.
-## Se llama después de refrescar, cuando la ranura ya muestra el nivel nuevo.
+## Señal `runa_fusionada` de GestorDeRunas (ANILLO) o EstadoPartida
+## (RESERVA). La animación espera al refresco para que la ranura ya muestre
+## el nivel nuevo.
+func _on_runa_fusionada(indice: int, _runa: RunaInstancia, origen: Origen) -> void:
+	if _sel_origen != Origen.NINGUNO:
+		_deseleccionar() # La selección pudo haber desaparecido.
+	_destellos_pendientes.append(Vector2i(origen, indice))
+
+
+## Tween de escala 1.0 -> 1.25 -> 1.0 + destello dorado, texto flotante y
+## sonido sobre cada ranura recién fusionada.
 func _reproducir_destellos() -> void:
 	if _destellos_pendientes.is_empty():
 		return
 	for ubicacion: Vector2i in _destellos_pendientes:
 		var lista: Array[RanuraUI] = _ranuras_anillo if ubicacion.x == Origen.ANILLO \
 				else _ranuras_reserva
-		var runa: RunaData = _obtener_en(ubicacion)
+		var runa: RunaInstancia = _obtener_en(ubicacion)
 		if ubicacion.y >= lista.size() or runa == null:
 			continue
 		var ranura: RanuraUI = lista[ubicacion.y]
@@ -275,7 +289,7 @@ func _on_ranura_presionada(origen: Origen, indice: int) -> void:
 
 
 func _on_vender_presionado() -> void:
-	var runa: RunaData = _obtener(_sel_origen, _sel_indice)
+	var runa: RunaInstancia = _obtener(_sel_origen, _sel_indice)
 	if runa == null:
 		return
 	_poner(_sel_origen, _sel_indice, null)
@@ -288,13 +302,13 @@ func _intercambiar(origen_a: Origen, indice_a: int, origen_b: Origen, indice_b: 
 	if origen_a == Origen.ANILLO and origen_b == Origen.ANILLO:
 		_gestor_runas.intercambiar_ranuras(indice_a, indice_b)
 		return
-	var runa_a: RunaData = _obtener(origen_a, indice_a)
-	var runa_b: RunaData = _obtener(origen_b, indice_b)
+	var runa_a: RunaInstancia = _obtener(origen_a, indice_a)
+	var runa_b: RunaInstancia = _obtener(origen_b, indice_b)
 	_poner(origen_a, indice_a, runa_b)
 	_poner(origen_b, indice_b, runa_a)
 
 
-func _obtener(origen: Origen, indice: int) -> RunaData:
+func _obtener(origen: Origen, indice: int) -> RunaInstancia:
 	match origen:
 		Origen.ANILLO:
 			return _gestor_runas.get_runa(indice)
@@ -303,7 +317,7 @@ func _obtener(origen: Origen, indice: int) -> RunaData:
 	return null
 
 
-func _poner(origen: Origen, indice: int, runa: RunaData) -> void:
+func _poner(origen: Origen, indice: int, runa: RunaInstancia) -> void:
 	match origen:
 		Origen.ANILLO:
 			if runa == null:
@@ -325,7 +339,7 @@ func _esta_seleccionada(origen: Origen, indice: int) -> bool:
 
 ## Texto bajo cada ranura del anillo con sus stats FINALES (ya modificadas).
 func _describir_ranura_anillo(indice: int) -> String:
-	var runa: RunaData = _gestor_runas.get_runa(indice)
+	var runa: RunaInstancia = _gestor_runas.get_runa(indice)
 	if runa == null:
 		return ""
 	if runa.es_activa():
@@ -337,7 +351,7 @@ func _describir_ranura_anillo(indice: int) -> String:
 		return texto
 	var nombres: PackedStringArray = []
 	for destino: int in _gestor_runas.get_ranuras_potenciadas(indice):
-		nombres.append(_gestor_runas.get_runa(destino).nombre)
+		nombres.append(_gestor_runas.get_runa(destino).get_nombre())
 	if nombres.is_empty():
 		return "(sin efecto)"
 	return "« " + " / ".join(nombres)
@@ -346,23 +360,17 @@ func _describir_ranura_anillo(indice: int) -> String:
 # --- Medidor de daño --------------------------------------------------------
 
 ## Las ACTIVAS siempre muestran su medidor (aunque sea 0: runa fuera de
-## alcance = dato útil). Modificadores y runas sin datos, no: el daño que
-## potencian se suma a la ACTIVA. Una runa recién comprada o fusionada es
-## una instancia nueva, así que arranca sin datos.
-func _get_danio_a_mostrar(runa: RunaData) -> float:
+## alcance = dato útil). Modificadores y runas que no pelearon, no: el daño
+## que potencian se suma a la ACTIVA.
+func _get_danio_a_mostrar(runa: RunaInstancia) -> float:
 	if runa == null or not runa.es_activa():
 		return -1.0
-	if not _estado.danio_por_runa.has(runa) and _es_runa_nueva(runa):
+	if not _estado.danio_por_runa.has(runa) and not _runas_de_la_oleada.has(runa):
 		return -1.0
 	return _estado.get_danio_runa(runa)
 
 
-## Equipada en el anillo durante la oleada = tiene datos (aunque sean 0).
-func _es_runa_nueva(runa: RunaData) -> bool:
-	return not _runas_de_la_oleada.has(runa)
-
-
-func _get_porcentaje_danio(runa: RunaData, total: float) -> float:
+func _get_porcentaje_danio(runa: RunaInstancia, total: float) -> float:
 	if runa == null or total <= 0.0:
 		return 0.0
 	return _estado.get_danio_runa(runa) / total
@@ -378,40 +386,44 @@ func _refrescar() -> void:
 	var hay_espacio: bool = _estado.indice_reserva_libre() != -1
 
 	for i: int in _tarjetas.size():
-		var runa: RunaData = _ofertas[i] if i < _ofertas.size() else null
-		if runa == null:
+		var plantilla: RunaData = _ofertas[i] if i < _ofertas.size() else null
+		if plantilla == null:
 			_tarjetas[i].mostrar_comprada()
-		else:
-			var precio: int = get_precio_oferta(i)
-			var fusionable: bool = _buscar_par(runa) != SIN_UBICACION
-			_tarjetas[i].mostrar(runa, _estado.puede_pagar(precio), hay_espacio or fusionable,
-					precio, _en_oferta[i], fusionable)
+			continue
+		var precio: int = get_precio_oferta(i)
+		var destino: Vector2i = _buscar_destino_fusion(plantilla)
+		# Nivel al que llegaría tu runa (0 = no hay fusión): decide el badge.
+		var nivel_fusion: int = 0
+		if destino != SIN_UBICACION:
+			nivel_fusion = _obtener_en(destino).nivel + 1
+		_tarjetas[i].mostrar(plantilla, _estado.puede_pagar(precio),
+				hay_espacio or nivel_fusion > 0, precio, _en_oferta[i], nivel_fusion)
 
 	var danio_total: float = _estado.get_danio_total()
 	for i: int in _ranuras_anillo.size():
-		var runa: RunaData = _gestor_runas.get_runa(i)
+		var runa: RunaInstancia = _gestor_runas.get_runa(i)
 		_ranuras_anillo[i].mostrar(runa, _describir_ranura_anillo(i),
 				_esta_seleccionada(Origen.ANILLO, i), _get_danio_a_mostrar(runa),
 				_get_porcentaje_danio(runa, danio_total))
 	for i: int in _ranuras_reserva.size():
-		var runa: RunaData = _estado.get_runa_reserva(i)
+		var runa: RunaInstancia = _estado.get_runa_reserva(i)
 		_ranuras_reserva[i].mostrar(runa, "", _esta_seleccionada(Origen.RESERVA, i),
 				_get_danio_a_mostrar(runa), _get_porcentaje_danio(runa, danio_total))
 
 	_boton_reroll.text = "Reroll (%d)" % _costo_reroll
 	_boton_reroll.disabled = not _estado.puede_pagar(_costo_reroll)
 
-	var seleccionada: RunaData = _obtener(_sel_origen, _sel_indice)
+	var seleccionada: RunaInstancia = _obtener(_sel_origen, _sel_indice)
 	_boton_vender.disabled = seleccionada == null
 	_boton_vender.text = "Vender" if seleccionada == null \
 			else "Vender (+%d)" % get_precio_venta(seleccionada)
 
 	if seleccionada != null:
 		_info.text = "«%s» seleccionada: hacé clic en otra ranura para moverla o intercambiarla." \
-				% seleccionada.nombre
+				% seleccionada.get_nombre()
 	else:
 		_info.text = "Clic en una runa para seleccionarla. Un MODIFICADOR potencia a la runa " \
-				+ "ACTIVA a su izquierda. Dos runas iguales del mismo nivel se FUSIONAN " \
-				+ "(Bronce → Plata → Oro)."
+				+ "ACTIVA a su izquierda. Comprar una runa que ya tenés la FUSIONA: " \
+				+ "sube de nivel (Bronce → Plata → Oro)."
 
 	_reproducir_destellos()

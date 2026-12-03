@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "prisma_de_division"
 tipo = 1
 nombre = "Prisma de División"
 descripcion = "La runa activa a su izquierda dispara +1 proyectil, con -15% de daño por proyectil."

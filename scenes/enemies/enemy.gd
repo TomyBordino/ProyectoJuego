@@ -247,7 +247,7 @@ func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:
 	var vida_antes: int = _health.current_health
 	_health.take_damage(cantidad)
 	var quitado: float = float(vida_antes - _health.current_health)
-	for fuente: RunaData in reparto:
+	for fuente: RunaInstancia in reparto:
 		EstadoPartida.registrar_danio(fuente, quitado * float(reparto[fuente]))
 
 

@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1_runa")
+id = "fragmento_glacial"
 nombre = "Fragmento Glacial"
 descripcion = "Esquirla que atraviesa 1 enemigo y aplica Escarcha (-40% velocidad, 3 s)."
 costo = 50
@@ -16,5 +17,6 @@ velocidad_proyectil = 560.0
 alcance = 300.0
 empuje = 90.0
 evolucion = 3
+nombre_evolucion = "Nova del Invierno"
 descripcion_evolucion = "Cada impacto libera una nova que congela a los enemigos cercanos."
 escena_proyectil = ExtResource("2_escena")
