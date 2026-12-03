@@ -36,6 +36,8 @@ uniform float emision_base = 1.3;
 uniform float emision_sobrecarga = 3.5;
 // 1 = vida llena; con poca vida el Núcleo se apaga (hasta 45%).
 uniform float vida : hint_range(0.0, 1.0) = 1.0;
+// 0 = no dibuja el cristal (lo pone un sprite debajo); quedan ondas y anillos.
+uniform float mostrar_cristal : hint_range(0.0, 1.0) = 1.0;
 // Destello blanco al recibir daño.
 uniform float destello : hint_range(0.0, 1.0) = 0.0;
 
@@ -60,6 +62,8 @@ void fragment() {
 	float cristal = 1.0 - smoothstep(radio_vivo * 0.82, radio_vivo, r);
 	float facetas = 0.85 + 0.15 * sin(angulo * 6.0 + t * 1.5);
 	float corazon = 1.0 - smoothstep(0.0, radio_vivo * 0.6, r);
+	cristal *= mostrar_cristal;
+	corazon *= mostrar_cristal;
 
 	// 2) Ondas concéntricas que nacen en el cristal y viajan hacia afuera.
 	float afuera = (r - radio_cristal) / max(1.0 - radio_cristal, 0.001);
@@ -75,7 +79,7 @@ void fragment() {
 			+ anillo_runico(r, angulo, radio_anillo_interior, -giro * 1.6, cantidad_runas * 0.5) * 0.7;
 
 	// Halo suave alrededor del cristal.
-	float halo = exp(-max(r - radio_cristal, 0.0) * 9.0) * 0.35;
+	float halo = exp(-max(r - radio_cristal, 0.0) * 9.0) * 0.35 * mostrar_cristal;
 
 	vec3 color_base = mix(color_primario.rgb, color_sobrecarga.rgb, s);
 	float emision = mix(emision_base, emision_sobrecarga, s) * mix(0.45, 1.0, vida)

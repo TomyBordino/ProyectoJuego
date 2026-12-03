@@ -14,6 +14,14 @@ enum Comportamiento {
 @export var color: Color = Color(0.9, 0.2, 0.2)
 @export var radio: float = 14.0
 
+@export_group("Sprite")
+## PNG opcional del arquetipo (se carga por ruta, así el recurso no se rompe
+## si el archivo todavía no existe). Sin sprite se dibuja la forma procedural.
+@export_file("*.png") var ruta_sprite: String = ""
+## Ancho del sprite en pantalla = diámetro de colisión × este factor
+## (el arte suele dejar aire alrededor del cuerpo).
+@export var escala_sprite: float = 1.6
+
 @export_group("Estadísticas")
 @export var vida_base: int = 20
 @export var velocidad: float = 80.0
@@ -63,3 +71,10 @@ func es_a_distancia() -> bool:
 
 func tiene_escudo() -> bool:
 	return escudo_maximo > 0
+
+
+## Textura del arquetipo o null si no hay PNG (o todavía no se importó).
+func cargar_sprite() -> Texture2D:
+	if ruta_sprite.is_empty() or not ResourceLoader.exists(ruta_sprite):
+		return null
+	return load(ruta_sprite) as Texture2D

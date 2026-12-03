@@ -16,6 +16,8 @@ extends Node2D
 @onready var _projectiles: Node2D = $Projectiles
 @onready var _oleadas: GestorDeOleadas = $GestorDeOleadas
 @onready var _estado: EstadoPartida = $EstadoPartida
+const RUTA_SUELO: String = "res://assets/sprites/arena_floor.png"
+
 @onready var _hud: HUD = $HUD
 @onready var _tienda: TiendaUI = $TiendaUI
 @onready var _camara: CamaraPrincipal = $Camara
@@ -24,6 +26,13 @@ extends Node2D
 const ESCENA_MENU: String = "res://scenes/menu/menu_principal.tscn"
 ## Ranuras del anillo sin la mejora "Anillo Expandido".
 const RANURAS_BASE: int = 4
+
+@export_group("Suelo")
+## false = una sola imagen centrada que cubre la pantalla; true = mosaico.
+@export var suelo_en_mosaico: bool = false
+## < 1 oscurece el suelo para que no compita con los disparos.
+@export_range(0.2, 1.0, 0.05) var brillo_suelo: float = 0.8
+@export var margen_suelo: float = 64.0
 
 @export_group("Legibilidad")
 ## Con muchos proyectiles aliados se vuelven semitransparentes (>25: 0.70,
@@ -37,6 +46,7 @@ var _ultima_oleada_superada: int = 0
 
 func _ready() -> void:
 	_configurar_glow()
+	_crear_suelo()
 	var centro: Vector2 = get_viewport_rect().size * 0.5
 	_core.global_position = centro
 	_camara.global_position = centro
@@ -210,3 +220,32 @@ func _configurar_glow() -> void:
 	entorno.glow_hdr_threshold = 1.0
 	entorno.glow_hdr_scale = 2.0
 	entorno.glow_hdr_luminance_cap = 12.0
+
+
+## Suelo de la arena desde res://assets/sprites/arena_floor.png (si existe).
+## Centrado: un único dibujo que cubre la pantalla (ideal si tiene un motivo
+## central). Mosaico: repite la textura (para texturas seamless).
+func _crear_suelo() -> void:
+	if not ResourceLoader.exists(RUTA_SUELO):
+		return # Sin PNG queda el color de fondo del proyecto.
+	var textura := load(RUTA_SUELO) as Texture2D
+	if textura == null:
+		return
+	var pantalla: Vector2 = get_viewport_rect().size
+	# Margen extra para que el temblor de cámara no muestre los bordes.
+	var cubrir: Vector2 = pantalla + Vector2.ONE * margen_suelo * 2.0
+	var suelo := Sprite2D.new()
+	suelo.name = &"Suelo"
+	suelo.texture = textura
+	suelo.z_index = -100
+	suelo.position = pantalla * 0.5
+	suelo.modulate = Color(brillo_suelo, brillo_suelo, brillo_suelo)
+	if suelo_en_mosaico:
+		suelo.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		suelo.region_enabled = true
+		suelo.region_rect = Rect2(Vector2.ZERO, cubrir)
+	else:
+		var escala: float = maxf(cubrir.x / textura.get_width(), cubrir.y / textura.get_height())
+		suelo.scale = Vector2.ONE * escala
+	add_child(suelo)
+	move_child(suelo, 0)

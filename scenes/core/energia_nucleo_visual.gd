@@ -23,6 +23,15 @@ const SHADER_ENERGIA: Shader = preload("res://shaders/energia_nucleo.gdshader")
 @export var tiempo_bajada: float = 0.6
 @export var duracion_destello: float = 0.12
 
+@export_group("Sprite")
+## PNG opcional del Núcleo. Si existe, reemplaza al cristal del shader
+## (quedan las ondas y los anillos encima) y hereda latido y retroceso.
+@export_file("*.png") var ruta_sprite: String = "res://assets/sprites/nucleo_cristal.png"
+## Ancho del sprite relativo al rect de energía.
+@export var tamano_sprite_relativo: float = 0.9
+## Multiplicador HDR: > 1 hace florecer el centro brillante del PNG.
+@export var brillo_sprite: float = 1.15
+
 @export_group("Latido")
 @export var escala_latido: float = 1.05
 @export var periodo_latido: float = 1.1
@@ -50,6 +59,8 @@ var destello: float = 0.0:
 			_material.set_shader_parameter(&"destello", valor)
 
 var _material: ShaderMaterial
+var _sprite: Sprite2D
+var _vida: float = 1.0
 var _fase: float = 0.0
 var _posicion_reposo: Vector2 = Vector2.ZERO
 var _ultimo_retroceso_ms: int = 0
@@ -74,6 +85,7 @@ func _ready() -> void:
 		if gestor == null:
 			gestor = core.get_node_or_null(^"GestorDeRunas") as GestorDeRunas
 	pivot_offset = size * 0.5 # Escala desde el centro.
+	_crear_sprite()
 	_posicion_reposo = position
 	if pulso != null:
 		pulso.activado.connect(_on_pulso_activado)
@@ -85,6 +97,27 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_fase += delta * velocidad_flujo * lerpf(1.0, multiplicador_sobrecarga, sobrecarga)
 	_material.set_shader_parameter(&"fase", _fase)
+	if _sprite != null:
+		# Más brillo en Sobrecarga y al recibir golpes; se apaga con la vida.
+		var brillo: float = brillo_sprite * lerpf(0.55, 1.0, _vida) \
+				* (1.0 + sobrecarga * 0.6) + destello * 1.5
+		_sprite.modulate = Color(brillo, brillo, brillo)
+
+
+func _crear_sprite() -> void:
+	if ruta_sprite.is_empty() or not ResourceLoader.exists(ruta_sprite):
+		return
+	var textura := load(ruta_sprite) as Texture2D
+	if textura == null:
+		return
+	_sprite = Sprite2D.new()
+	_sprite.texture = textura
+	_sprite.position = size * 0.5
+	_sprite.show_behind_parent = true # Ondas y anillos del shader por encima.
+	_sprite.scale = Vector2.ONE * size.x * tamano_sprite_relativo \
+			/ float(maxi(textura.get_width(), textura.get_height()))
+	add_child(_sprite)
+	_material.set_shader_parameter(&"mostrar_cristal", 0.0)
 
 
 func set_color_primario(color_nuevo: Color) -> void:
@@ -149,7 +182,8 @@ func _on_pulso_activado(_direccion: Vector2) -> void:
 
 
 func _on_vida_cambiada(actual: int, maxima: int) -> void:
-	_material.set_shader_parameter(&"vida", float(actual) / float(maxi(maxima, 1)))
+	_vida = float(actual) / float(maxi(maxima, 1))
+	_material.set_shader_parameter(&"vida", _vida)
 
 
 func _on_danado(_cantidad: int) -> void:

@@ -87,6 +87,8 @@ var _escala_aparicion: float = 1.0
 var _fase_paso: float = 0.0
 var _intensidad_paso: float = 0.0
 var _anima_movimiento: bool = true
+## Sprite del arquetipo (null = forma procedural de _draw).
+var _sprite: Sprite2D
 
 const SHADER_DISOLUCION: Shader = preload("res://shaders/disolucion_enemigo.gdshader")
 ## Ruido compartido por TODOS los enemigos: generarlo una vez y no 300.
@@ -115,6 +117,7 @@ func _ready() -> void:
 	global_position = _start_position
 	add_to_group(&"enemies")
 	_configurar_material()
+	_crear_sprite()
 	# Las balas enemigas (LINEA_RECTA) no aparecen con rebote ni bambolean.
 	_anima_movimiento = data.comportamiento != EnemigoData.Comportamiento.LINEA_RECTA
 	if _anima_movimiento:
@@ -184,6 +187,23 @@ static func get_ruido_compartido() -> NoiseTexture2D:
 		_ruido_compartido.seamless = true
 		_ruido_compartido.noise = ruido
 	return _ruido_compartido
+
+
+## Si el arquetipo tiene PNG, lo muestra debajo de los anillos de estado.
+## use_parent_material: hereda disolución y flash del enemigo.
+func _crear_sprite() -> void:
+	var textura: Texture2D = data.cargar_sprite()
+	if textura == null:
+		return
+	_sprite = Sprite2D.new()
+	_sprite.texture = textura
+	_sprite.use_parent_material = true
+	_sprite.show_behind_parent = true # Quemadura y escudo se dibujan encima.
+	var ancho: float = data.radio * 2.0 * data.escala_sprite
+	_sprite.scale = Vector2.ONE * ancho / float(maxi(textura.get_width(), textura.get_height()))
+	add_child(_sprite)
+	# El ruido sigue la UV del sprite: la disolución lo recorre entero.
+	_material_disolucion.set_shader_parameter(&"usar_uv", true)
 
 
 func _animar_aparicion() -> void:
@@ -511,12 +531,21 @@ func _emitir_particulas_muerte() -> void:
 
 
 func _draw() -> void:
-	var color_cuerpo: Color = data.color
-	if _estados.esta_congelado():
-		color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
-	if _estados.esta_petrificado():
-		color_cuerpo = color_cuerpo.lerp(COLOR_PIEDRA, 0.8)
-	draw_circle(Vector2.ZERO, data.radio, color_cuerpo)
+	if _sprite != null:
+		# Con sprite, los estados lo tiñen en vez de cambiar el color del disco.
+		var tinte: Color = Color.WHITE
+		if _estados.esta_congelado():
+			tinte = tinte.lerp(COLOR_ESCARCHA, 0.6)
+		if _estados.esta_petrificado():
+			tinte = tinte.lerp(COLOR_PIEDRA, 0.8)
+		_sprite.self_modulate = tinte
+	else:
+		var color_cuerpo: Color = data.color
+		if _estados.esta_congelado():
+			color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
+		if _estados.esta_petrificado():
+			color_cuerpo = color_cuerpo.lerp(COLOR_PIEDRA, 0.8)
+		draw_circle(Vector2.ZERO, data.radio, color_cuerpo)
 
 	var stacks: int = _estados.get_stacks_quemadura()
 	if stacks > 0:
