@@ -1,5 +1,5 @@
-# Godot 4
+# Godot 4 (.import y .uid SÍ se versionan: guardan la configuración de
+# importación y los identificadores únicos de cada recurso/script).
 .godot/
-*.import
 export_presets.cfg
 /android/
