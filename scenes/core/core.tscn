@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/core/core.gd" id="1_core"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
+[ext_resource type="PackedScene" path="res://scenes/core/auto_weapon.tscn" id="3_weapon"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_core"]
+radius = 32.0
+
+[node name="Core" type="StaticBody2D"]
+collision_mask = 0
+script = ExtResource("1_core")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_core")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+max_health = 100
+
+[node name="AutoWeapon" parent="." instance=ExtResource("3_weapon")]

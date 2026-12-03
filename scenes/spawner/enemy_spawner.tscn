@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/spawner/enemy_spawner.gd" id="1_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="2_enemy"]
+
+[node name="EnemySpawner" type="Node"]
+script = ExtResource("1_spawner")
+enemy_scene = ExtResource("2_enemy")
+
+[node name="SpawnTimer" type="Timer" parent="."]
