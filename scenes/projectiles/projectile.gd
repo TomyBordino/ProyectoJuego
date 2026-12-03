@@ -11,6 +11,8 @@ extends Area2D
 @export var lifetime: float = 2.0 ## Se reinicia en cada rebote.
 @export var rango_rebote: float = 220.0
 @export var color: Color = Color(1.0, 0.9, 0.3)
+## Multiplicador HDR (>1) para que el proyectil "brille" con el Glow.
+@export var intensidad_brillo: float = 2.2
 
 var _start_position: Vector2 = Vector2.ZERO
 var _direction: Vector2 = Vector2.RIGHT
@@ -91,4 +93,9 @@ func _terminar() -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, color)
+	draw_circle(Vector2.ZERO, radius, _brillo(color, intensidad_brillo))
+	draw_circle(Vector2.ZERO, radius * 0.5, _brillo(Color.WHITE, intensidad_brillo))
+
+
+static func _brillo(base: Color, intensidad: float) -> Color:
+	return Color(base.r * intensidad, base.g * intensidad, base.b * intensidad, base.a)

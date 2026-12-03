@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RunaData" format=3]
+
+[ext_resource type="Script" path="res://resources/runas/runa_data.gd" id="1_runa"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="2_proyectil"]
+
+[resource]
+script = ExtResource("1_runa")
+nombre = "Misil Arcano"
+descripcion = "Orbe de energía pura que rebota una vez entre enemigos."
+costo = 55
+cooldown = 0.9
+danio_base = 12
+elemento = 3
+rebotes = 1
+escena_proyectil = ExtResource("2_proyectil")
+velocidad_proyectil = 500.0

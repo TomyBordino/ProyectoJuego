@@ -18,8 +18,10 @@ const ESCENA_TARJETA: PackedScene = preload("res://scenes/ui/tienda/tarjeta_runa
 
 @export var runas_disponibles: Array[RunaData] = []
 @export var cantidad_ofertas: int = 3
-@export var costo_reroll_inicial: int = 5
-@export var incremento_costo_reroll: int = 5
+## Barato al principio y +2 por uso: micro-decisiones de riesgo/recompensa.
+## Se reinicia en cada visita a la tienda.
+@export var costo_reroll_inicial: int = 2
+@export var incremento_costo_reroll: int = 2
 @export_range(0.0, 1.0, 0.05) var porcentaje_venta: float = 0.5
 
 var _estado: EstadoPartida

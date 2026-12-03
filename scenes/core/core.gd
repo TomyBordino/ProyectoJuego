@@ -8,6 +8,8 @@ signal destroyed
 
 @export var radius: float = 32.0
 @export var color: Color = Color(0.3, 0.8, 1.0)
+## Multiplicador HDR: con vida llena el Núcleo brilla; al perderla se apaga.
+@export var intensidad_brillo: float = 1.6
 
 @onready var health: HealthComponent = $HealthComponent
 @onready var runas: GestorDeRunas = $GestorDeRunas
@@ -35,6 +37,8 @@ func _on_died() -> void:
 func _draw() -> void:
 	# Placeholder visual: el núcleo se oscurece a medida que pierde vida.
 	var hp_ratio: float = float(health.current_health) / float(health.max_health)
-	draw_circle(Vector2.ZERO, radius, color.darkened(0.6 * (1.0 - hp_ratio)))
+	var intensidad: float = lerpf(0.5, intensidad_brillo, hp_ratio)
+	draw_circle(Vector2.ZERO, radius,
+			Color(color.r * intensidad, color.g * intensidad, color.b * intensidad))
 	# Radio de ataque (guía visual).
 	draw_arc(Vector2.ZERO, runas.rango, 0.0, TAU, 64, Color(color, 0.2), 1.0)

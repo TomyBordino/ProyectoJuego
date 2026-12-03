@@ -13,6 +13,7 @@ signal enemy_spawned(enemy: Enemy)
 ## Escalado de dificultad; lo ajusta GestorDeOleadas al iniciar cada oleada.
 var multiplicador_vida: float = 1.0
 var multiplicador_velocidad: float = 1.0
+var enemigos_por_spawn: int = 1
 
 @onready var _spawn_timer: Timer = $SpawnTimer
 
@@ -36,9 +37,10 @@ func set_intervalo(segundos: float) -> void:
 
 
 func spawn_enemy() -> void:
-	var enemy := enemy_scene.instantiate() as Enemy
-	enemy.setup(_get_random_edge_position(), target, multiplicador_vida, multiplicador_velocidad)
-	enemy_spawned.emit(enemy)
+	for i: int in enemigos_por_spawn:
+		var enemy := enemy_scene.instantiate() as Enemy
+		enemy.setup(_get_random_edge_position(), target, multiplicador_vida, multiplicador_velocidad)
+		enemy_spawned.emit(enemy)
 
 
 func _get_random_edge_position() -> Vector2:

@@ -5,7 +5,14 @@ extends Node
 ##   → limpia enemigos/proyectiles, apaga runas y spawner
 ##   → emite oleada_completada (Main abre la tienda).
 ##
-## Cada oleada escala vida, velocidad y frecuencia de los enemigos.
+## Escalado (n = número de oleada, la oleada 1 usa los valores base):
+##   vida     = base × crecimiento_vida^(n-1)       → exponencial (1.18)
+##   objetivo = base × crecimiento_cantidad^(n-1)   → exponencial suave (1.12)
+##   intervalo de spawn = inicial × factor_intervalo^(n-1), con mínimo
+##   enemigos por spawn = 1 + (n-1) / oleadas_por_enemigo_extra
+##   velocidad = base × (1 + aumento_velocidad × (n-1)) → lineal y leve
+## La vida crece más rápido que cualquier mejora lineal: el jugador necesita
+## combos multiplicativos (modificadores encadenados) para seguir el ritmo.
 
 signal oleada_iniciada(numero: int)
 signal oleada_completada(numero: int, recompensa: int)
@@ -20,15 +27,19 @@ signal progreso_actualizado(eliminados: int, objetivo: int)
 @export_group("Condiciones de fin")
 @export var duracion_oleada: float = 30.0
 @export var enemigos_objetivo_base: int = 15
-@export var enemigos_objetivo_por_oleada: int = 5
+## Multiplicador por oleada del objetivo de eliminaciones.
+@export var crecimiento_cantidad: float = 1.12
 
 @export_group("Dificultad por oleada")
-## +25% de vida por oleada (oleada 1 = x1.0, oleada 3 = x1.5).
-@export var aumento_vida_por_oleada: float = 0.25
-@export var aumento_velocidad_por_oleada: float = 0.05
+## Multiplicador de vida por oleada (1.18 → oleada 5 = x1.94, oleada 10 = x4.4).
+@export var crecimiento_vida: float = 1.18
+## Velocidad: lineal y leve a propósito (+3% por oleada).
+@export var aumento_velocidad_por_oleada: float = 0.03
 @export var intervalo_spawn_inicial: float = 1.5
-@export var reduccion_intervalo_por_oleada: float = 0.1
-@export var intervalo_spawn_minimo: float = 0.4
+@export var factor_intervalo: float = 0.92
+@export var intervalo_spawn_minimo: float = 0.35
+## Cada cuántas oleadas aparece un enemigo extra por spawn.
+@export var oleadas_por_enemigo_extra: int = 3
 
 @export_group("Recompensas")
 @export var esencia_por_oleada_base: int = 20
@@ -65,15 +76,16 @@ func iniciar_siguiente_oleada() -> void:
 	numero_oleada += 1
 	var indice: int = numero_oleada - 1
 
-	_objetivo = enemigos_objetivo_base + enemigos_objetivo_por_oleada * indice
+	_objetivo = roundi(enemigos_objetivo_base * pow(crecimiento_cantidad, indice))
 	_eliminados = 0
 	_tiempo_restante = duracion_oleada
 	_ultimo_segundo_emitido = -1
 
-	spawner.multiplicador_vida = 1.0 + aumento_vida_por_oleada * indice
+	spawner.multiplicador_vida = pow(crecimiento_vida, indice)
 	spawner.multiplicador_velocidad = 1.0 + aumento_velocidad_por_oleada * indice
+	spawner.enemigos_por_spawn = 1 + indice / maxi(oleadas_por_enemigo_extra, 1)
 	spawner.set_intervalo(maxf(
-			intervalo_spawn_inicial - reduccion_intervalo_por_oleada * indice,
+			intervalo_spawn_inicial * pow(factor_intervalo, indice),
 			intervalo_spawn_minimo))
 
 	_en_curso = true

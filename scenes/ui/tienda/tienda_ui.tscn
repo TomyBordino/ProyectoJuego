@@ -8,11 +8,12 @@
 [ext_resource type="Resource" path="res://resources/runas/mod_division.tres" id="6_division"]
 [ext_resource type="Resource" path="res://resources/runas/mod_potencia.tres" id="7_potencia"]
 [ext_resource type="Resource" path="res://resources/runas/mod_rebote.tres" id="8_rebote"]
+[ext_resource type="Resource" path="res://resources/runas/misil_arcano.tres" id="9_arcano"]
 
 [node name="TiendaUI" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_tienda")
-runas_disponibles = Array[ExtResource("2_runa_data")]([ExtResource("3_fuego"), ExtResource("4_hielo"), ExtResource("5_rayo"), ExtResource("6_division"), ExtResource("7_potencia"), ExtResource("8_rebote")])
+runas_disponibles = Array[ExtResource("2_runa_data")]([ExtResource("3_fuego"), ExtResource("4_hielo"), ExtResource("5_rayo"), ExtResource("6_division"), ExtResource("7_potencia"), ExtResource("8_rebote"), ExtResource("9_arcano")])
 
 [node name="Fondo" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -100,7 +101,7 @@ theme_override_constants/separation = 12
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 48)
 layout_mode = 2
-text = "Reroll (5)"
+text = "Reroll (2)"
 
 [node name="BotonVender" type="Button" parent="Margen/Contenido/Pie"]
 unique_name_in_owner = true

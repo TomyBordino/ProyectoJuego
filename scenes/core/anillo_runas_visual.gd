@@ -41,7 +41,11 @@ func _draw() -> void:
 		elif runa.es_activa():
 			var color_runa: Color = runa.get_color()
 			draw_circle(centro, radio_ranura, color_runa.darkened(0.65))
-			draw_circle(centro, radio_ranura * gestor.get_progreso_cooldown(i), color_runa)
+			var progreso: float = gestor.get_progreso_cooldown(i)
+			# Cargada al 100% = brilla (HDR > 1) para anunciar el próximo disparo.
+			var intensidad: float = 1.8 if progreso >= 1.0 else 1.0
+			draw_circle(centro, radio_ranura * progreso, Color(color_runa.r * intensidad,
+					color_runa.g * intensidad, color_runa.b * intensidad))
 		else:
 			var vinculado: bool = gestor.get_ranura_potenciada(i) != -1
 			var color_mod: Color = runa.get_color() if vinculado else Color(0.4, 0.4, 0.45)

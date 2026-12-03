@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Core Defense"
 run/main_scene="res://scenes/main/main.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.3", "Forward Plus")
 
 [display]
 
@@ -21,6 +21,6 @@ window/stretch/mode="canvas_items"
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+viewport/hdr_2d=true
 environment/defaults/default_clear_color=Color(0.06, 0.06, 0.1, 1)

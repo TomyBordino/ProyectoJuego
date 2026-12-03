@@ -12,7 +12,7 @@ extends Resource
 ## Inspector muestre únicamente los campos del tipo elegido.
 
 enum TipoRuna { ACTIVA, MODIFICADOR }
-enum Elemento { FUEGO, HIELO, RAYO }
+enum Elemento { FUEGO, HIELO, RAYO, ARCANO }
 
 const _PROPIEDADES_ACTIVA: Array = [
 	"elemento", "cooldown", "danio_base", "cantidad_proyectiles", "rebotes",
@@ -61,17 +61,24 @@ func es_modificador() -> bool:
 	return tipo == TipoRuna.MODIFICADOR
 
 
+## Paleta fija por elemento: el jugador identifica cada hechizo de un vistazo.
+static func color_de_elemento(valor: Elemento) -> Color:
+	match valor:
+		Elemento.FUEGO:
+			return Color(1.0, 0.5, 0.1) # Naranja
+		Elemento.HIELO:
+			return Color(0.5, 0.75, 1.0) # Azul claro
+		Elemento.RAYO:
+			return Color(1.0, 0.95, 0.35) # Amarillo
+		Elemento.ARCANO:
+			return Color(0.7, 0.35, 1.0) # Violeta
+	return Color.WHITE
+
+
 func get_color() -> Color:
 	if es_modificador():
 		return Color(0.85, 0.85, 0.95)
-	match elemento:
-		Elemento.FUEGO:
-			return Color(1.0, 0.45, 0.1)
-		Elemento.HIELO:
-			return Color(0.55, 0.9, 1.0)
-		Elemento.RAYO:
-			return Color(1.0, 0.95, 0.3)
-	return Color.WHITE
+	return color_de_elemento(elemento)
 
 
 func get_nombre_elemento() -> String:
