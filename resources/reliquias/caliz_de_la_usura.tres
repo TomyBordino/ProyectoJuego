@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ReliquiaData" format=3]
+
+[ext_resource type="Script" path="res://resources/reliquias/reliquia_data.gd" id="1_reliquia"]
+
+[resource]
+script = ExtResource("1_reliquia")
+id = &"caliz_de_la_usura"
+nombre = "Cáliz de la Usura"
+descripcion = "Al abrir la tienda ganás el 10% de tu Esencia actual (máx. 15)."
+color = Color(0.95, 0.75, 0.25, 1)
+efecto = 3
+valor = 0.1

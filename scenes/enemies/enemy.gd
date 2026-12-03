@@ -10,7 +10,8 @@ extends Area2D
 
 signal died(enemy: Enemy, killed_by_player: bool)
 ## El spawner escucha esta señal y crea la invocación como un enemigo más.
-signal invocacion_solicitada(data: EnemigoData, posicion: Vector2)
+## `direccion` solo la usan las invocaciones LINEA_RECTA (ZERO = hacia el Núcleo).
+signal invocacion_solicitada(data: EnemigoData, posicion: Vector2, direccion: Vector2)
 
 const COLOR_ESCARCHA: Color = Color(0.5, 0.75, 1.0)
 const COLOR_QUEMADURA: Color = Color(1.0, 0.5, 0.1)
@@ -31,6 +32,10 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export var sacudida_sobrecarga: float = 6.0
 @export var duracion_sacudida_sobrecarga: float = 0.18
 
+@export_group("Reliquias")
+## Brasa Eterna: radio en que se contagia la Quemadura al morir.
+@export var radio_contagio: float = 90.0
+
 @export_group("Empuje")
 @export var desaceleracion_empuje: float = 900.0
 
@@ -44,6 +49,7 @@ var _escudo: float = 0.0
 var _escudo_maximo: float = 0.0
 var _empuje: Vector2 = Vector2.ZERO
 var _cooldown_ataque: float = 0.0
+var _direccion_fija: Vector2 = Vector2.ZERO
 
 @onready var _health: HealthComponent = $HealthComponent
 @onready var _estados: EstadosComponent = $EstadosComponent
@@ -52,8 +58,11 @@ var _cooldown_ataque: float = 0.0
 
 
 func setup(p_data: EnemigoData, start_position: Vector2, target: Node2D,
-		multiplicador_vida: float = 1.0, multiplicador_velocidad: float = 1.0) -> void:
-	data = p_data
+		multiplicador_vida: float = 1.0, multiplicador_velocidad: float = 1.0,
+		direccion: Vector2 = Vector2.ZERO) -> void:
+	if p_data != null: # null = usar el `data` asignado en la escena (Jefes).
+		data = p_data
+	_direccion_fija = direccion.normalized()
 	_start_position = start_position
 	_target = target
 	_multiplicador_vida = multiplicador_vida
@@ -79,23 +88,43 @@ func _ready() -> void:
 	_estados.danio_periodico.connect(_on_danio_periodico)
 	_estados.estados_cambiados.connect(queue_redraw)
 	body_entered.connect(_on_body_entered)
+	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA \
+			and _direccion_fija == Vector2.ZERO and is_instance_valid(_target):
+		_direccion_fija = global_position.direction_to(_target.global_position)
 
 
 func _physics_process(delta: float) -> void:
 	_empuje = _empuje.move_toward(Vector2.ZERO, desaceleracion_empuje * delta)
 
 	if is_instance_valid(_target):
-		var multiplicador: float = _estados.get_multiplicador_velocidad()
-		var destino: Vector2 = _target.global_position
-		var distancia: float = global_position.distance_to(destino)
-		var limite: float = data.distancia_preferida if data.es_a_distancia() else 0.0
-		var paso: float = minf(_velocidad * multiplicador * delta, maxf(distancia - limite, 0.0))
-		global_position += global_position.direction_to(destino) * paso
-
-		if data.es_a_distancia() and distancia <= limite + 1.0:
-			_procesar_ataque(delta * multiplicador) # La escarcha también frena el ataque.
-
+		_actualizar_comportamiento(delta)
 	global_position += _empuje * delta
+
+
+## Punto de extensión: los Jefes lo sobrescriben con su máquina de estados.
+func _actualizar_comportamiento(delta: float) -> void:
+	var multiplicador: float = _estados.get_multiplicador_velocidad()
+	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA:
+		global_position += _direccion_fija * _velocidad * multiplicador * delta
+		if global_position.distance_to(_target.global_position) > 1500.0:
+			_die(false) # Bala perdida fuera de pantalla.
+		return
+
+	var limite: float = data.distancia_preferida if data.es_a_distancia() else 0.0
+	var distancia: float = _mover_hacia_objetivo(delta, limite)
+	if data.es_a_distancia() and distancia <= limite + 1.0:
+		_procesar_ataque(delta * multiplicador) # La escarcha también frena el ataque.
+
+
+## Avanza hacia el objetivo sin acercarse más que `limite`. Devuelve la
+## distancia previa al movimiento.
+func _mover_hacia_objetivo(delta: float, limite: float) -> float:
+	var destino: Vector2 = _target.global_position
+	var distancia: float = global_position.distance_to(destino)
+	var velocidad: float = _velocidad * _estados.get_multiplicador_velocidad()
+	var paso: float = minf(velocidad * delta, maxf(distancia - limite, 0.0))
+	global_position += global_position.direction_to(destino) * paso
+	return distancia
 
 
 # --- Daño ------------------------------------------------------------------
@@ -131,6 +160,11 @@ func esta_congelado() -> bool:
 
 func tiene_estado_alterado() -> bool:
 	return _estados.tiene_estado_alterado()
+
+
+func aplicar_quemadura(dps: float) -> void:
+	if not _dying:
+		_estados.agregar_quemadura(dps)
 
 
 ## Desplaza al enemigo hacia `punto` (Orbe Gravitatorio). La resistencia al
@@ -175,6 +209,7 @@ func _detonar_sobrecarga(danio_rayo: Danio) -> void:
 	efecto.configurar(centro, radio_sobrecarga, COLOR_SOBRECARGA)
 	Efectos.agregar(self, efecto)
 	Efectos.sacudir_camara(self, sacudida_sobrecarga, duracion_sacudida_sobrecarga)
+	EstadoPartida.notificar_reaccion() # Reliquia: Piedra Alquímica.
 
 	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var enemigo := nodo as Enemy
@@ -208,7 +243,7 @@ func _procesar_ataque(delta: float) -> void:
 		var dispersion := Vector2.ZERO
 		if data.cantidad_por_ataque > 1:
 			dispersion = Vector2(randf_range(-20.0, 20.0), randf_range(-20.0, 20.0))
-		invocacion_solicitada.emit(data.invocacion, origen + dispersion)
+		invocacion_solicitada.emit(data.invocacion, origen + dispersion, Vector2.ZERO)
 
 
 # --- Ciclo de vida ---------------------------------------------------------
@@ -230,6 +265,7 @@ func _die(killed_by_player: bool) -> void:
 		return
 	_dying = true
 	_emitir_particulas_muerte()
+	_contagiar_quemadura()
 	died.emit(self, killed_by_player)
 	queue_free()
 
@@ -252,6 +288,18 @@ func _mostrar_numero(cantidad: int, tipo: DamageNumber.Tipo) -> void:
 	var numero := ESCENA_NUMERO.instantiate() as DamageNumber
 	numero.configurar(global_position + Vector2(0.0, -data.radio), cantidad, tipo)
 	Efectos.agregar(self, numero)
+
+
+## Reliquia Brasa Eterna: al morir en llamas, contagia su Quemadura total.
+func _contagiar_quemadura() -> void:
+	var dps: float = _estados.get_dps_quemadura()
+	if dps <= 0.0 or not EstadoPartida.hay_reliquia(ReliquiaData.Efecto.COMBUSTION_CONTAGIOSA):
+		return
+	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemigo := nodo as Enemy
+		if enemigo != null and enemigo != self \
+				and global_position.distance_to(enemigo.global_position) <= radio_contagio:
+			enemigo.aplicar_quemadura(dps)
 
 
 func _emitir_particulas_muerte() -> void:

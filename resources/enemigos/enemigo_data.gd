@@ -6,6 +6,7 @@ extends Resource
 enum Comportamiento {
 	PERSEGUIR, ## Va directo al Núcleo.
 	A_DISTANCIA, ## Se detiene a `distancia_preferida` y ataca/invoca.
+	LINEA_RECTA, ## Avanza en una dirección fija (balas en abanico del Jefe).
 }
 
 @export_group("Identidad")

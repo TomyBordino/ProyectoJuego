@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" path="res://scenes/enemies/jefes/jefe.gd" id="2_jefe"]
+[ext_resource type="Resource" path="res://resources/enemigos/jefes/guardian_del_vacio.tres" id="3_data"]
+[ext_resource type="Resource" path="res://resources/enemigos/jefes/proyectil_jefe.tres" id="4_bala"]
+[ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="5_enjambre"]
+
+[node name="JefeBase" instance=ExtResource("1_enemy")]
+script = ExtResource("2_jefe")
+data = ExtResource("3_data")
+proyectil_abanico = ExtResource("4_bala")
+esbirro = ExtResource("5_enjambre")

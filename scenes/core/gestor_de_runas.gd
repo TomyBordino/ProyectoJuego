@@ -31,7 +31,9 @@ signal estadisticas_recalculadas
 
 var _ranuras: Array[RunaData] = []
 var _estadisticas: Array[EstadisticasHechizo] = [] ## Solo en ranuras ACTIVA.
-var _ranura_potenciada: Array[int] = [] ## Por modificador: índice de su ACTIVA o -1.
+## Por modificador: índices de las ACTIVAS que potencia (vacío = ninguna).
+## Normalmente 0 o 1; con la reliquia Anillo Espejado pueden ser 2.
+var _ranuras_potenciadas: Array[PackedInt32Array] = []
 var _cooldowns_restantes: Array[float] = []
 var _activo: bool = true
 var _forma: CircleShape2D
@@ -81,7 +83,7 @@ func _physics_process(delta: float) -> void:
 ## progresión: núcleo elegido + mejora "Anillo Expandido").
 func reconfigurar(cantidad: int, runas: Array[RunaData]) -> void:
 	cantidad_ranuras = clampi(cantidad, 1, 12)
-	for arreglo: Array in [_ranuras, _estadisticas, _ranura_potenciada, _cooldowns_restantes]:
+	for arreglo: Array in [_ranuras, _estadisticas, _ranuras_potenciadas, _cooldowns_restantes]:
 		arreglo.clear()
 		arreglo.resize(cantidad_ranuras)
 	_cooldowns_restantes.fill(0.0)
@@ -156,7 +158,20 @@ func get_estadisticas(ranura: int) -> EstadisticasHechizo:
 ## Para un MODIFICADOR: índice de la ACTIVA que potencia, o -1 si no
 ## potencia a ninguna (está "desperdiciado").
 func get_ranura_potenciada(ranura: int) -> int:
-	return _ranura_potenciada[ranura] if _es_ranura_valida(ranura) else -1
+	var destinos: PackedInt32Array = get_ranuras_potenciadas(ranura)
+	return destinos[0] if not destinos.is_empty() else -1
+
+
+## Todas las ACTIVAS que potencia un MODIFICADOR (Anillo Espejado: hasta 2).
+func get_ranuras_potenciadas(ranura: int) -> PackedInt32Array:
+	if not _es_ranura_valida(ranura):
+		return PackedInt32Array()
+	return _ranuras_potenciadas[ranura]
+
+
+## Fuerza el recálculo (p. ej. al obtener una reliquia que cambia las reglas).
+func refrescar_estadisticas() -> void:
+	_recalcular_estadisticas()
 
 
 ## 0.0 = recién lanzada, 1.0 = lista.
@@ -200,7 +215,10 @@ func buscar_objetivo_mas_cercano(alcance: float = -1.0) -> Enemy:
 
 func _recalcular_estadisticas() -> void:
 	_estadisticas.fill(null)
-	_ranura_potenciada.fill(-1)
+	for i: int in cantidad_ranuras:
+		_ranuras_potenciadas[i] = PackedInt32Array()
+	var bidireccional: bool = EstadoPartida.hay_reliquia(
+			ReliquiaData.Efecto.MODIFICADORES_BIDIRECCIONALES)
 
 	for i: int in cantidad_ranuras:
 		var runa: RunaData = _ranuras[i]
@@ -209,23 +227,39 @@ func _recalcular_estadisticas() -> void:
 
 		var stats: EstadisticasHechizo = runa.crear_estadisticas()
 		stats.multiplicador_danio += float(_bonus_por_elemento.get(int(runa.elemento), 0.0))
-		# Recorre hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
-		var j: int = _siguiente(i)
-		while j != i:
-			var vecina: RunaData = _ranuras[j]
-			if vecina == null or not vecina.es_modificador():
-				break
-			vecina.aplicar_modificador(stats)
-			_ranura_potenciada[j] = i
-			if not encadenar_modificadores:
-				break
-			j = _siguiente(j)
+		var aplicados: Dictionary = {} # Evita aplicar 2 veces el mismo modificador.
+		# Hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
+		_aplicar_cadena(i, stats, 1, aplicados)
+		# Anillo Espejado: también los modificadores a su izquierda.
+		if bidireccional:
+			_aplicar_cadena(i, stats, -1, aplicados)
 
 		_estadisticas[i] = stats
 		_cooldowns_restantes[i] = minf(_cooldowns_restantes[i], stats.get_cooldown())
 
 	_actualizar_area_deteccion()
 	estadisticas_recalculadas.emit()
+
+
+## Recorre desde la ACTIVA `origen` en `sentido` (+1 derecha, -1 izquierda)
+## aplicando modificadores contiguos hasta una vacía u otra ACTIVA.
+func _aplicar_cadena(origen: int, stats: EstadisticasHechizo, sentido: int,
+		aplicados: Dictionary) -> void:
+	var j: int = _avanzar(origen, sentido)
+	while j != origen:
+		var vecina: RunaData = _ranuras[j]
+		if vecina == null or not vecina.es_modificador():
+			return
+		if not aplicados.has(j):
+			aplicados[j] = true
+			vecina.aplicar_modificador(stats)
+			# PackedInt32Array se copia por valor: modificar y reasignar.
+			var destinos: PackedInt32Array = _ranuras_potenciadas[j]
+			destinos.append(origen)
+			_ranuras_potenciadas[j] = destinos
+		if not encadenar_modificadores:
+			return
+		j = _avanzar(j, sentido)
 
 
 func _actualizar_area_deteccion() -> void:
@@ -252,7 +286,11 @@ func _lanzar(ranura: int, objetivo: Enemy, es_replica: bool = false) -> void:
 
 
 func _siguiente(ranura: int) -> int:
-	return (ranura + 1) % cantidad_ranuras
+	return _avanzar(ranura, 1)
+
+
+func _avanzar(ranura: int, sentido: int) -> int:
+	return posmod(ranura + sentido, cantidad_ranuras)
 
 
 func _es_ranura_valida(ranura: int) -> bool:

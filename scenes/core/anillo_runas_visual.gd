@@ -26,8 +26,7 @@ func _draw() -> void:
 
 	# Vínculos primero, para que queden debajo de las ranuras.
 	for i: int in gestor.cantidad_ranuras:
-		var destino: int = gestor.get_ranura_potenciada(i)
-		if destino != -1:
+		for destino: int in gestor.get_ranuras_potenciadas(i):
 			draw_line(get_posicion_ranura(i), get_posicion_ranura(destino),
 					Color(1.0, 1.0, 1.0, 0.45), 2.0)
 

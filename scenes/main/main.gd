@@ -2,7 +2,8 @@ extends Node2D
 ## Orquestador de la partida: conecta las señales entre sistemas y es dueño
 ## de los contenedores de enemigos y proyectiles.
 ##
-## Flujo: oleada → oleada_completada → tienda → "Siguiente Oleada" → oleada...
+## Flujo: oleada → oleada_completada → [si fue de Jefe: elegir Reliquia]
+##        → tienda → "Siguiente Oleada" → oleada...
 ## Main usa process_mode = ALWAYS para leer el input de reinicio en pausa;
 ## los nodos de gameplay usan PAUSABLE.
 ##
@@ -18,6 +19,7 @@ extends Node2D
 @onready var _hud: HUD = $HUD
 @onready var _tienda: TiendaUI = $TiendaUI
 @onready var _camara: CamaraPrincipal = $Camara
+@onready var _selector_reliquias: SelectorReliquias = $SelectorReliquias
 
 const ESCENA_MENU: String = "res://scenes/menu/menu_principal.tscn"
 ## Ranuras del anillo sin la mejora "Anillo Expandido".
@@ -25,6 +27,7 @@ const RANURAS_BASE: int = 4
 
 var _kills: int = 0
 var _is_game_over: bool = false
+var _ultima_oleada_superada: int = 0
 
 
 func _ready() -> void:
@@ -49,6 +52,8 @@ func _ready() -> void:
 
 	_tienda.configurar(_estado, _core.runas)
 	_tienda.siguiente_oleada_presionada.connect(_on_siguiente_oleada_presionada)
+	_selector_reliquias.reliquia_elegida.connect(_on_reliquia_elegida)
+	_estado.reliquias_cambiadas.connect(_on_reliquias_cambiadas)
 	_tienda.cerrar()
 
 	_hud.update_health(_core.health.current_health, _core.health.max_health)
@@ -81,6 +86,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.died.connect(_on_enemy_died)
+	var jefe := enemy as Jefe
+	if jefe != null: # Conectar ANTES de add_child: el jefe emite su barra en _ready.
+		_hud.mostrar_barra_jefe(jefe.data.nombre)
+		jefe.barra_actualizada.connect(_hud.actualizar_barra_jefe)
+		jefe.died.connect(func(_jefe: Enemy, _por_jugador: bool) -> void: _hud.ocultar_barra_jefe())
 	_enemies.add_child(enemy)
 
 
@@ -97,9 +107,32 @@ func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
 		_hud.update_kills(_kills)
 
 
-func _on_oleada_completada(numero: int, recompensa: int) -> void:
+func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: bool) -> void:
 	_estado.agregar_esencia(recompensa)
-	_tienda.abrir(numero)
+	_ultima_oleada_superada = numero
+	# Tras un Jefe, primero la Reliquia; si ya no quedan, directo a la tienda.
+	if fue_oleada_de_jefe and _selector_reliquias.abrir(_estado.reliquias):
+		return
+	_abrir_tienda()
+
+
+func _abrir_tienda() -> void:
+	_estado.aplicar_interes() # Reliquia Cáliz de la Usura (0 si no la tenés).
+	_tienda.abrir(_ultima_oleada_superada)
+
+
+func _on_reliquia_elegida(reliquia: ReliquiaData) -> void:
+	_estado.agregar_reliquia(reliquia)
+	_selector_reliquias.cerrar()
+	_abrir_tienda()
+
+
+func _on_reliquias_cambiadas() -> void:
+	_core.runas.refrescar_estadisticas() # Algunas cambian las reglas del anillo.
+	var nombres: PackedStringArray = []
+	for reliquia: ReliquiaData in _estado.reliquias:
+		nombres.append(reliquia.nombre)
+	_hud.update_reliquias(nombres)
 
 
 func _on_siguiente_oleada_presionada() -> void:

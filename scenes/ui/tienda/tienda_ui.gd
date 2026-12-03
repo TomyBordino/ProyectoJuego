@@ -222,10 +222,12 @@ func _describir_ranura_anillo(indice: int) -> String:
 		if stats.rebotes > 0:
 			texto += " · reb %d" % stats.rebotes
 		return texto
-	var destino: int = _gestor_runas.get_ranura_potenciada(indice)
-	if destino == -1:
+	var nombres: PackedStringArray = []
+	for destino: int in _gestor_runas.get_ranuras_potenciadas(indice):
+		nombres.append(_gestor_runas.get_runa(destino).nombre)
+	if nombres.is_empty():
 		return "(sin efecto)"
-	return "« %s" % _gestor_runas.get_runa(destino).nombre
+	return "« " + " / ".join(nombres)
 
 
 # --- Render ----------------------------------------------------------------

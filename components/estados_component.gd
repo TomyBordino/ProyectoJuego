@@ -43,7 +43,7 @@ func aplicar_impacto(danio: Danio) -> bool:
 		return false
 	match danio.elemento:
 		RunaData.Elemento.FUEGO:
-			_agregar_quemadura(danio.cantidad * porcentaje_quemadura)
+			agregar_quemadura(danio.cantidad * porcentaje_quemadura)
 		RunaData.Elemento.HIELO:
 			_escarcha_restante = duracion_escarcha
 			estados_cambiados.emit()
@@ -52,6 +52,10 @@ func aplicar_impacto(danio: Danio) -> bool:
 				_escarcha_restante = 0.0
 				estados_cambiados.emit()
 				return true
+			# Reliquia Conductor Criogénico: el rayo puede congelar.
+			if randf() < EstadoPartida.valor_reliquia(ReliquiaData.Efecto.RAYO_CONGELA):
+				_escarcha_restante = duracion_escarcha
+				estados_cambiados.emit()
 	return false
 
 
@@ -79,7 +83,7 @@ func get_dps_quemadura() -> float:
 	return total
 
 
-func _agregar_quemadura(dps: float) -> void:
+func agregar_quemadura(dps: float) -> void:
 	if dps <= 0.0:
 		return
 	if _quemadura_dps.size() >= max_stacks_quemadura:

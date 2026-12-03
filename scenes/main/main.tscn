@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/tienda/tienda_ui.tscn" id="7_tienda"]
 [ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="8_enemigo_data"]
 [ext_resource type="Script" path="res://scenes/main/camara_principal.gd" id="15_camara"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/jefes/jefe_base.tscn" id="16_jefe"]
+[ext_resource type="PackedScene" path="res://scenes/ui/reliquias/selector_reliquias.tscn" id="17_reliquias"]
 [ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="9_basico"]
 [ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="10_enjambre"]
 [ext_resource type="Resource" path="res://resources/enemigos/escudado.tres" id="11_escudado"]
@@ -64,7 +66,10 @@ gestor_runas = NodePath("../Core/GestorDeRunas")
 contenedor_enemigos = NodePath("../Enemies")
 contenedor_proyectiles = NodePath("../Projectiles")
 arquetipos = Array[ExtResource("8_enemigo_data")]([ExtResource("9_basico"), ExtResource("10_enjambre"), ExtResource("11_escudado"), ExtResource("12_tirador"), ExtResource("13_coloso"), ExtResource("14_invocador")])
+escena_jefe = ExtResource("16_jefe")
 
 [node name="HUD" parent="." instance=ExtResource("4_hud")]
 
 [node name="TiendaUI" parent="." instance=ExtResource("7_tienda")]
+
+[node name="SelectorReliquias" parent="." instance=ExtResource("17_reliquias")]

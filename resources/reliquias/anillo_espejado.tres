@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ReliquiaData" format=3]
+
+[ext_resource type="Script" path="res://resources/reliquias/reliquia_data.gd" id="1_reliquia"]
+
+[resource]
+script = ExtResource("1_reliquia")
+id = &"anillo_espejado"
+nombre = "Anillo Espejado"
+descripcion = "Tus runas modificadoras afectan tanto a la runa de su izquierda como a la de su derecha."
+color = Color(0.8, 0.6, 1, 1)
+efecto = 2
+valor = 1.0

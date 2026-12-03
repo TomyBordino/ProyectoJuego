@@ -71,12 +71,20 @@ func spawn_grupo(data: EnemigoData) -> void:
 		crear_enemigo(data, centro + desvio)
 
 
-func crear_enemigo(data: EnemigoData, posicion: Vector2) -> Enemy:
-	var enemy := enemy_scene.instantiate() as Enemy
-	enemy.setup(data, posicion, target, multiplicador_vida, multiplicador_velocidad)
+## `escena` permite usar otra escena (Jefes); null = enemy_scene genérica.
+## `data` null = el EnemigoData que ya trae la escena.
+func crear_enemigo(data: EnemigoData, posicion: Vector2, direccion: Vector2 = Vector2.ZERO,
+		escena: PackedScene = null) -> Enemy:
+	var enemy := (escena if escena != null else enemy_scene).instantiate() as Enemy
+	enemy.setup(data, posicion, target, multiplicador_vida, multiplicador_velocidad, direccion)
 	enemy.invocacion_solicitada.connect(crear_enemigo)
 	enemy_spawned.emit(enemy)
 	return enemy
+
+
+## Aparece desde un borde de la pantalla, como cualquier enemigo.
+func spawn_jefe(escena: PackedScene, data: EnemigoData = null) -> Enemy:
+	return crear_enemigo(data, _get_random_edge_position(), Vector2.ZERO, escena)
 
 
 func _elegir_arquetipo() -> EnemigoData:

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Bala del Vacío"
+color = Color(1, 0.3, 0.7, 1)
+radio = 6.0
+vida_base = 1
+velocidad = 170.0
+danio_contacto = 6
+recompensa_esencia = 0
+cuenta_para_oleada = false
+oleada_minima = 999
+peso_base = 0.0
+comportamiento = 2

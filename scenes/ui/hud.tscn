@@ -2,6 +2,23 @@
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_fondo_jefe"]
+bg_color = Color(0.1, 0.05, 0.1, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_vida_jefe"]
+bg_color = Color(0.85, 0.15, 0.4, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_escudo_jefe"]
+bg_color = Color(0.6, 0.85, 1, 1)
+
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
@@ -33,6 +50,50 @@ text = "Esencia: 0"
 [node name="KillsLabel" type="Label" parent="TopLeft"]
 layout_mode = 2
 text = "Enemigos destruidos: 0"
+
+[node name="ReliquiasLabel" type="Label" parent="TopLeft"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.7, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Reliquias:"
+autowrap_mode = 3
+
+[node name="BarraJefe" type="VBoxContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 14.0
+offset_right = 280.0
+offset_bottom = 74.0
+grow_horizontal = 2
+theme_override_constants/separation = 2
+
+[node name="NombreJefe" type="Label" parent="BarraJefe"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "Jefe"
+horizontal_alignment = 1
+
+[node name="VidaJefe" type="ProgressBar" parent="BarraJefe"]
+custom_minimum_size = Vector2(560, 18)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBox_fondo_jefe")
+theme_override_styles/fill = SubResource("StyleBox_vida_jefe")
+value = 100.0
+show_percentage = false
+
+[node name="EscudoJefe" type="ProgressBar" parent="BarraJefe"]
+custom_minimum_size = Vector2(560, 6)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBox_fondo_jefe")
+theme_override_styles/fill = SubResource("StyleBox_escudo_jefe")
+value = 100.0
+show_percentage = false
 
 [node name="GameOverLabel" type="Label" parent="."]
 anchors_preset = 15

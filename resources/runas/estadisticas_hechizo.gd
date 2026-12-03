@@ -48,6 +48,9 @@ func crear_danio(enemigo: Enemy, direccion: Vector2) -> Danio:
 	var prob_critico: float = probabilidad_critico \
 			+ (bonus_critico_vs_afectados if afectado else 0.0)
 	var critico: bool = randf() < prob_critico
+	# Reliquia Filo de Escarcha: contra congelados, siempre crítico.
+	if enemigo.esta_congelado() and EstadoPartida.hay_reliquia(ReliquiaData.Efecto.GOLPE_GLACIAL):
+		critico = true
 	if critico:
 		multiplicador *= multiplicador_critico
 
