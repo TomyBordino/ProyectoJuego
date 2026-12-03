@@ -1,28 +1,52 @@
 class_name Enemy
 extends Area2D
-## Enemigo básico: avanza en línea recta hacia su objetivo. Si toca el
-## Núcleo le hace daño por contacto y se destruye.
+## Enemigo genérico configurado por un EnemigoData (arquetipo).
+##
+## - PERSEGUIR: avanza al Núcleo y le hace daño por contacto.
+## - A_DISTANCIA: se detiene a `distancia_preferida` y cada
+##   `intervalo_ataque` pide invocar `data.invocacion` (proyectil o minion).
+## - Escudo opcional (frontal o total) que absorbe daño.
+## - Estados alterados vía EstadosComponent + reacción Sobrecarga.
 
 signal died(enemy: Enemy, killed_by_player: bool)
+## El spawner escucha esta señal y crea la invocación como un enemigo más.
+signal invocacion_solicitada(data: EnemigoData, posicion: Vector2)
 
-@export var speed: float = 80.0
-@export var contact_damage: int = 10
-@export var radius: float = 14.0
-@export var color: Color = Color(0.9, 0.2, 0.2)
-## Esencia que recibe el jugador al destruirlo.
-@export var recompensa_esencia: int = 3
+const COLOR_ESCARCHA: Color = Color(0.5, 0.75, 1.0)
+const COLOR_QUEMADURA: Color = Color(1.0, 0.5, 0.1)
+const COLOR_ESCUDO: Color = Color(0.85, 0.95, 1.0)
+const COLOR_SOBRECARGA: Color = Color(0.6, 0.95, 1.0)
+
+@export var data: EnemigoData
+
+@export_group("Sobrecarga (Hielo + Rayo)")
+@export var radio_sobrecarga: float = 80.0
+## Daño de la detonación = daño del golpe de rayo × multiplicador + base.
+@export var multiplicador_sobrecarga: float = 1.5
+@export var danio_sobrecarga_base: int = 5
+
+@export_group("Empuje")
+@export var desaceleracion_empuje: float = 900.0
 
 var _target: Node2D = null
 var _start_position: Vector2 = Vector2.ZERO
 var _dying: bool = false
 var _multiplicador_vida: float = 1.0
 var _multiplicador_velocidad: float = 1.0
+var _velocidad: float = 0.0
+var _escudo: float = 0.0
+var _escudo_maximo: float = 0.0
+var _empuje: Vector2 = Vector2.ZERO
+var _cooldown_ataque: float = 0.0
 
 @onready var _health: HealthComponent = $HealthComponent
+@onready var _estados: EstadosComponent = $EstadosComponent
+@onready var _forma: CollisionShape2D = $CollisionShape2D
 
 
-func setup(start_position: Vector2, target: Node2D,
+func setup(p_data: EnemigoData, start_position: Vector2, target: Node2D,
 		multiplicador_vida: float = 1.0, multiplicador_velocidad: float = 1.0) -> void:
+	data = p_data
 	_start_position = start_position
 	_target = target
 	_multiplicador_vida = multiplicador_vida
@@ -30,34 +54,143 @@ func setup(start_position: Vector2, target: Node2D,
 
 
 func _ready() -> void:
+	assert(data != null, "Enemy necesita un EnemigoData (usar setup()).")
 	global_position = _start_position
 	add_to_group(&"enemies")
-	speed *= _multiplicador_velocidad
-	_health.set_max_health(roundi(_health.max_health * _multiplicador_vida))
+
+	var forma := CircleShape2D.new()
+	forma.radius = data.radio
+	_forma.shape = forma
+
+	_velocidad = data.velocidad * _multiplicador_velocidad
+	_health.set_max_health(roundi(data.vida_base * _multiplicador_vida))
+	_escudo_maximo = data.escudo_maximo * _multiplicador_vida
+	_escudo = _escudo_maximo
+	_cooldown_ataque = data.intervalo_ataque * 0.5
+
 	_health.died.connect(_on_health_died)
+	_estados.danio_periodico.connect(_on_danio_periodico)
+	_estados.estados_cambiados.connect(queue_redraw)
 	body_entered.connect(_on_body_entered)
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(_target):
+	_empuje = _empuje.move_toward(Vector2.ZERO, desaceleracion_empuje * delta)
+
+	if is_instance_valid(_target):
+		var multiplicador: float = _estados.get_multiplicador_velocidad()
+		var destino: Vector2 = _target.global_position
+		var distancia: float = global_position.distance_to(destino)
+		var limite: float = data.distancia_preferida if data.es_a_distancia() else 0.0
+		var paso: float = minf(_velocidad * multiplicador * delta, maxf(distancia - limite, 0.0))
+		global_position += global_position.direction_to(destino) * paso
+
+		if data.es_a_distancia() and distancia <= limite + 1.0:
+			_procesar_ataque(delta * multiplicador) # La escarcha también frena el ataque.
+
+	global_position += _empuje * delta
+
+
+# --- Daño ------------------------------------------------------------------
+
+func recibir_danio(danio: Danio) -> void:
+	if _dying or danio.cantidad <= 0:
 		return
-	global_position = global_position.move_toward(_target.global_position, speed * delta)
 
+	if danio.empuje > 0.0:
+		_empuje += danio.direccion * danio.empuje * (1.0 - data.resistencia_empuje)
 
-func take_damage(amount: int) -> void:
-	if not _dying:
-		_health.take_damage(amount)
+	var provoca_sobrecarga: bool = _estados.aplicar_impacto(danio)
+	var danio_a_vida: int = _absorber_con_escudo(danio)
+	if danio_a_vida > 0:
+		_health.take_damage(danio_a_vida)
+	queue_redraw()
+
+	if provoca_sobrecarga:
+		_detonar_sobrecarga(danio)
 
 
 func is_dying() -> bool:
 	return _dying
 
 
+func esta_congelado() -> bool:
+	return _estados.esta_congelado()
+
+
+## Devuelve el daño que pasa a la vida tras el escudo.
+func _absorber_con_escudo(danio: Danio) -> int:
+	if _escudo <= 0.0 or not _escudo_cubre(danio.direccion):
+		return danio.cantidad
+	var multiplicador: float = data.multiplicador_elemental_escudo if danio.es_elemental() else 1.0
+	var efectivo: float = danio.cantidad * multiplicador
+	if efectivo < _escudo:
+		_escudo -= efectivo
+		return 0
+	var sobrante: float = (efectivo - _escudo) / multiplicador
+	_escudo = 0.0
+	return roundi(sobrante)
+
+
+func _escudo_cubre(direccion_golpe: Vector2) -> bool:
+	if not data.escudo_frontal:
+		return true
+	if direccion_golpe == Vector2.ZERO or not is_instance_valid(_target):
+		return false # Daño sin dirección (explosiones) rodea el escudo frontal.
+	var frente: Vector2 = global_position.direction_to(_target.global_position)
+	# Un golpe frontal viaja en sentido contrario a hacia donde mira el enemigo.
+	return direccion_golpe.normalized().dot(frente) <= -cos(deg_to_rad(data.angulo_escudo * 0.5))
+
+
+func _detonar_sobrecarga(danio_rayo: Danio) -> void:
+	var centro: Vector2 = global_position
+	var danio_extra: int = roundi(danio_rayo.cantidad * multiplicador_sobrecarga) \
+			+ danio_sobrecarga_base
+
+	var efecto := EfectoExplosion.new()
+	efecto.configurar(centro, radio_sobrecarga, COLOR_SOBRECARGA)
+	get_parent().add_child(efecto)
+
+	for nodo: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemigo := nodo as Enemy
+		if enemigo == null or enemigo.is_dying():
+			continue
+		if centro.distance_to(enemigo.global_position) <= radio_sobrecarga + enemigo.data.radio:
+			enemigo.recibir_danio(Danio.reaccion(danio_extra))
+
+
+func _on_danio_periodico(cantidad: int) -> void:
+	# La quemadura va directo a la vida: atraviesa escudos.
+	if not _dying:
+		_health.take_damage(cantidad)
+
+
+# --- Ataque a distancia ----------------------------------------------------
+
+func _procesar_ataque(delta: float) -> void:
+	if data.invocacion == null:
+		return
+	_cooldown_ataque -= delta
+	if _cooldown_ataque > 0.0:
+		return
+	_cooldown_ataque = data.intervalo_ataque
+
+	var frente: Vector2 = global_position.direction_to(_target.global_position)
+	var origen: Vector2 = global_position + frente * (data.radio + data.invocacion.radio + 2.0)
+	for i: int in data.cantidad_por_ataque:
+		var dispersion := Vector2.ZERO
+		if data.cantidad_por_ataque > 1:
+			dispersion = Vector2(randf_range(-20.0, 20.0), randf_range(-20.0, 20.0))
+		invocacion_solicitada.emit(data.invocacion, origen + dispersion)
+
+
+# --- Ciclo de vida ---------------------------------------------------------
+
 func _on_body_entered(body: Node2D) -> void:
 	var core := body as Core
 	if core == null or _dying:
 		return
-	core.take_damage(contact_damage)
+	core.take_damage(data.danio_contacto)
 	_die(false)
 
 
@@ -66,10 +199,33 @@ func _on_health_died() -> void:
 
 
 func _die(killed_by_player: bool) -> void:
+	if _dying:
+		return
 	_dying = true
 	died.emit(self, killed_by_player)
 	queue_free()
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, color)
+	var color_cuerpo: Color = data.color
+	if _estados.esta_congelado():
+		color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
+	draw_circle(Vector2.ZERO, data.radio, color_cuerpo)
+
+	var stacks: int = _estados.get_stacks_quemadura()
+	if stacks > 0:
+		var brillo: Color = Color(COLOR_QUEMADURA.r * 1.6, COLOR_QUEMADURA.g * 1.6,
+				COLOR_QUEMADURA.b * 1.6)
+		draw_arc(Vector2.ZERO, data.radio + 2.0, 0.0, TAU, 24, brillo,
+				1.5 + minf(stacks, 6) * 0.5)
+
+	if _escudo > 0.0:
+		var proporcion: float = _escudo / _escudo_maximo
+		var grosor: float = 2.0 + 3.0 * proporcion
+		if data.escudo_frontal and is_instance_valid(_target):
+			var angulo: float = global_position.direction_to(_target.global_position).angle()
+			var mitad: float = deg_to_rad(data.angulo_escudo * 0.5)
+			draw_arc(Vector2.ZERO, data.radio + 6.0, angulo - mitad, angulo + mitad, 20,
+					COLOR_ESCUDO, grosor)
+		else:
+			draw_arc(Vector2.ZERO, data.radio + 6.0, 0.0, TAU, 32, COLOR_ESCUDO, grosor)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Esbirro"
+color = Color(0.9, 0.2, 0.2, 1)
+radio = 14.0
+vida_base = 20
+velocidad = 80.0
+danio_contacto = 10
+recompensa_esencia = 3
+oleada_minima = 1
+peso_base = 3.0
+peso_por_oleada = -0.15

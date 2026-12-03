@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="2_invocacion"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Invocador"
+color = Color(0.6, 0.2, 0.4, 1)
+radio = 18.0
+vida_base = 45
+velocidad = 55.0
+danio_contacto = 12
+recompensa_esencia = 10
+oleada_minima = 6
+peso_base = 0.5
+peso_por_oleada = 0.1
+comportamiento = 1
+distancia_preferida = 270.0
+intervalo_ataque = 4.0
+cantidad_por_ataque = 3
+invocacion = ExtResource("2_invocacion")

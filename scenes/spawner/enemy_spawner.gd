@@ -1,7 +1,12 @@
 class_name EnemySpawner
 extends Node
-## Genera enemigos en un punto aleatorio del borde de la pantalla (un poco
-## por fuera) a intervalos regulares. Entrega cada enemigo por señal.
+## Genera enemigos en el borde de la pantalla (un poco por fuera).
+##
+## En cada tick elige un arquetipo por sorteo ponderado (tabla que define
+## GestorDeOleadas) y genera un grupo de `data.tamanio_grupo` enemigos.
+## También crea las invocaciones que piden los enemigos (proyectiles de
+## Tiradores, minions de Invocadores), así todo enemigo pasa por la misma
+## señal `enemy_spawned`.
 
 signal enemy_spawned(enemy: Enemy)
 
@@ -13,14 +18,18 @@ signal enemy_spawned(enemy: Enemy)
 ## Escalado de dificultad; lo ajusta GestorDeOleadas al iniciar cada oleada.
 var multiplicador_vida: float = 1.0
 var multiplicador_velocidad: float = 1.0
-var enemigos_por_spawn: int = 1
+var grupos_por_spawn: int = 1
+
+var _arquetipos: Array[EnemigoData] = []
+var _pesos: Array[float] = []
+var _peso_total: float = 0.0
 
 @onready var _spawn_timer: Timer = $SpawnTimer
 
 
 func _ready() -> void:
 	_spawn_timer.wait_time = spawn_interval
-	_spawn_timer.timeout.connect(spawn_enemy)
+	_spawn_timer.timeout.connect(spawn_tick)
 
 
 func start() -> void:
@@ -36,11 +45,49 @@ func set_intervalo(segundos: float) -> void:
 	_spawn_timer.wait_time = segundos
 
 
-func spawn_enemy() -> void:
-	for i: int in enemigos_por_spawn:
-		var enemy := enemy_scene.instantiate() as Enemy
-		enemy.setup(_get_random_edge_position(), target, multiplicador_vida, multiplicador_velocidad)
-		enemy_spawned.emit(enemy)
+## Tabla de aparición de la oleada: arquetipos con su peso relativo.
+func set_tabla_aparicion(arquetipos: Array[EnemigoData], pesos: Array[float]) -> void:
+	assert(arquetipos.size() == pesos.size())
+	_arquetipos = arquetipos
+	_pesos = pesos
+	_peso_total = 0.0
+	for peso: float in _pesos:
+		_peso_total += peso
+
+
+func spawn_tick() -> void:
+	for i: int in grupos_por_spawn:
+		var data: EnemigoData = _elegir_arquetipo()
+		if data != null:
+			spawn_grupo(data)
+
+
+func spawn_grupo(data: EnemigoData) -> void:
+	var centro: Vector2 = _get_random_edge_position()
+	for i: int in maxi(data.tamanio_grupo, 1):
+		var desvio := Vector2.ZERO
+		if data.tamanio_grupo > 1:
+			desvio = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * data.dispersion_grupo
+		crear_enemigo(data, centro + desvio)
+
+
+func crear_enemigo(data: EnemigoData, posicion: Vector2) -> Enemy:
+	var enemy := enemy_scene.instantiate() as Enemy
+	enemy.setup(data, posicion, target, multiplicador_vida, multiplicador_velocidad)
+	enemy.invocacion_solicitada.connect(crear_enemigo)
+	enemy_spawned.emit(enemy)
+	return enemy
+
+
+func _elegir_arquetipo() -> EnemigoData:
+	if _peso_total <= 0.0:
+		return null
+	var tirada: float = randf() * _peso_total
+	for i: int in _arquetipos.size():
+		tirada -= _pesos[i]
+		if tirada <= 0.0:
+			return _arquetipos[i]
+	return _arquetipos.back()
 
 
 func _get_random_edge_position() -> Vector2:

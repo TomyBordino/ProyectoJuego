@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Escudado"
+color = Color(0.75, 0.25, 0.3, 1)
+radio = 16.0
+vida_base = 30
+velocidad = 62.0
+danio_contacto = 12
+recompensa_esencia = 7
+resistencia_empuje = 0.4
+oleada_minima = 3
+peso_base = 1.0
+peso_por_oleada = 0.15
+escudo_maximo = 45
+escudo_frontal = true
+angulo_escudo = 140.0
+multiplicador_elemental_escudo = 2.5

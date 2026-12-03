@@ -9,10 +9,14 @@ extends Node
 ##   vida     = base × crecimiento_vida^(n-1)       → exponencial (1.18)
 ##   objetivo = base × crecimiento_cantidad^(n-1)   → exponencial suave (1.12)
 ##   intervalo de spawn = inicial × factor_intervalo^(n-1), con mínimo
-##   enemigos por spawn = 1 + (n-1) / oleadas_por_enemigo_extra
+##   grupos por spawn = 1 + (n-1) / oleadas_por_enemigo_extra
 ##   velocidad = base × (1 + aumento_velocidad × (n-1)) → lineal y leve
 ## La vida crece más rápido que cualquier mejora lineal: el jugador necesita
 ## combos multiplicativos (modificadores encadenados) para seguir el ritmo.
+##
+## Mezcla de arquetipos: cada EnemigoData define desde qué oleada aparece
+## (`oleada_minima`) y cómo cambia su peso por oleada. Así la run introduce
+## una amenaza nueva cada pocas oleadas y la mezcla se va endureciendo.
 
 signal oleada_iniciada(numero: int)
 signal oleada_completada(numero: int, recompensa: int)
@@ -23,6 +27,8 @@ signal progreso_actualizado(eliminados: int, objetivo: int)
 @export var gestor_runas: GestorDeRunas
 @export var contenedor_enemigos: Node
 @export var contenedor_proyectiles: Node
+## Catálogo de arquetipos que pueden aparecer en las oleadas.
+@export var arquetipos: Array[EnemigoData] = []
 
 @export_group("Condiciones de fin")
 @export var duracion_oleada: float = 30.0
@@ -38,7 +44,7 @@ signal progreso_actualizado(eliminados: int, objetivo: int)
 @export var intervalo_spawn_inicial: float = 1.5
 @export var factor_intervalo: float = 0.92
 @export var intervalo_spawn_minimo: float = 0.35
-## Cada cuántas oleadas aparece un enemigo extra por spawn.
+## Cada cuántas oleadas aparece un grupo extra por spawn.
 @export var oleadas_por_enemigo_extra: int = 3
 
 @export_group("Recompensas")
@@ -83,7 +89,8 @@ func iniciar_siguiente_oleada() -> void:
 
 	spawner.multiplicador_vida = pow(crecimiento_vida, indice)
 	spawner.multiplicador_velocidad = 1.0 + aumento_velocidad_por_oleada * indice
-	spawner.enemigos_por_spawn = 1 + indice / maxi(oleadas_por_enemigo_extra, 1)
+	spawner.grupos_por_spawn = 1 + indice / maxi(oleadas_por_enemigo_extra, 1)
+	_configurar_mezcla()
 	spawner.set_intervalo(maxf(
 			intervalo_spawn_inicial * pow(factor_intervalo, indice),
 			intervalo_spawn_minimo))
@@ -109,14 +116,39 @@ func get_recompensa_oleada() -> int:
 	return esencia_por_oleada_base + esencia_por_oleada_extra * (numero_oleada - 1)
 
 
+## Probabilidad (0..1) de cada arquetipo en la oleada actual. Útil para UI
+## ("Próxima oleada: Colosos") o depuración.
+func get_mezcla_actual() -> Dictionary:
+	var mezcla: Dictionary = {}
+	var total: float = 0.0
+	for data: EnemigoData in arquetipos:
+		total += data.get_peso_para_oleada(numero_oleada)
+	for data: EnemigoData in arquetipos:
+		var peso: float = data.get_peso_para_oleada(numero_oleada)
+		if peso > 0.0 and total > 0.0:
+			mezcla[data.nombre] = peso / total
+	return mezcla
+
+
 # --- Interno ---------------------------------------------------------------
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.died.connect(_on_enemy_died)
 
 
-func _on_enemy_died(_enemy: Enemy, killed_by_player: bool) -> void:
-	if not _en_curso or not killed_by_player:
+func _configurar_mezcla() -> void:
+	var activos: Array[EnemigoData] = []
+	var pesos: Array[float] = []
+	for data: EnemigoData in arquetipos:
+		var peso: float = data.get_peso_para_oleada(numero_oleada)
+		if peso > 0.0:
+			activos.append(data)
+			pesos.append(peso)
+	spawner.set_tabla_aparicion(activos, pesos)
+
+
+func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
+	if not _en_curso or not killed_by_player or not enemy.data.cuenta_para_oleada:
 		return
 	_eliminados += 1
 	progreso_actualizado.emit(_eliminados, _objetivo)

@@ -7,6 +7,13 @@
 [ext_resource type="Script" path="res://scenes/main/estado_partida.gd" id="5_estado"]
 [ext_resource type="Script" path="res://scenes/oleadas/gestor_de_oleadas.gd" id="6_oleadas"]
 [ext_resource type="PackedScene" path="res://scenes/ui/tienda/tienda_ui.tscn" id="7_tienda"]
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="8_enemigo_data"]
+[ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="9_basico"]
+[ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="10_enjambre"]
+[ext_resource type="Resource" path="res://resources/enemigos/escudado.tres" id="11_escudado"]
+[ext_resource type="Resource" path="res://resources/enemigos/tirador.tres" id="12_tirador"]
+[ext_resource type="Resource" path="res://resources/enemigos/coloso.tres" id="13_coloso"]
+[ext_resource type="Resource" path="res://resources/enemigos/invocador.tres" id="14_invocador"]
 
 [sub_resource type="Environment" id="Environment_glow"]
 background_mode = 3
@@ -48,6 +55,7 @@ spawner = NodePath("../EnemySpawner")
 gestor_runas = NodePath("../Core/GestorDeRunas")
 contenedor_enemigos = NodePath("../Enemies")
 contenedor_proyectiles = NodePath("../Projectiles")
+arquetipos = Array[ExtResource("8_enemigo_data")]([ExtResource("9_basico"), ExtResource("10_enjambre"), ExtResource("11_escudado"), ExtResource("12_tirador"), ExtResource("13_coloso"), ExtResource("14_invocador")])
 
 [node name="HUD" parent="." instance=ExtResource("4_hud")]
 

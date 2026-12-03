@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Enjambre"
+color = Color(1, 0.35, 0.6, 1)
+radio = 8.0
+vida_base = 6
+velocidad = 165.0
+danio_contacto = 3
+recompensa_esencia = 1
+oleada_minima = 2
+peso_base = 1.2
+peso_por_oleada = 0.2
+tamanio_grupo = 6
+dispersion_grupo = 55.0

@@ -1,0 +1,64 @@
+class_name EnemigoData
+extends Resource
+## Arquetipo de enemigo. Una sola escena (enemy.tscn) + distintos .tres:
+## agregar un enemigo nuevo es crear un recurso, sin tocar código.
+
+enum Comportamiento {
+	PERSEGUIR, ## Va directo al Núcleo.
+	A_DISTANCIA, ## Se detiene a `distancia_preferida` y ataca/invoca.
+}
+
+@export_group("Identidad")
+@export var nombre: String = "Enemigo"
+@export var color: Color = Color(0.9, 0.2, 0.2)
+@export var radio: float = 14.0
+
+@export_group("Estadísticas")
+@export var vida_base: int = 20
+@export var velocidad: float = 80.0
+@export var danio_contacto: int = 10
+@export var recompensa_esencia: int = 3
+## 0 = sale despedido con cada golpe, 1 = inamovible.
+@export_range(0.0, 1.0, 0.05) var resistencia_empuje: float = 0.0
+## false para proyectiles enemigos: no suman al objetivo de la oleada.
+@export var cuenta_para_oleada: bool = true
+
+@export_group("Aparición")
+@export var oleada_minima: int = 1
+@export var peso_base: float = 1.0
+## Cuánto sube (o baja) su probabilidad por cada oleada desde la mínima.
+@export var peso_por_oleada: float = 0.0
+@export var tamanio_grupo: int = 1
+@export var dispersion_grupo: float = 40.0
+
+@export_group("Ataque a distancia")
+@export var comportamiento: Comportamiento = Comportamiento.PERSEGUIR
+@export var distancia_preferida: float = 240.0
+@export_range(0.2, 20.0, 0.1, "suffix:s") var intervalo_ataque: float = 2.5
+## Qué genera al atacar: un proyectil enemigo (Tirador) o minions (Invocador).
+@export var invocacion: EnemigoData
+@export var cantidad_por_ataque: int = 1
+
+@export_group("Escudo")
+## 0 = sin escudo. Escala con la vida de la oleada.
+@export var escudo_maximo: int = 0
+## true: solo cubre golpes de frente (los rebotes lo esquivan).
+## false: absorbe desde cualquier dirección.
+@export var escudo_frontal: bool = true
+@export_range(10.0, 360.0, 5.0, "suffix:°") var angulo_escudo: float = 140.0
+## El daño elemental (Fuego/Hielo/Rayo) rompe el escudo este múltiplo más rápido.
+@export var multiplicador_elemental_escudo: float = 2.5
+
+
+func get_peso_para_oleada(numero_oleada: int) -> float:
+	if numero_oleada < oleada_minima:
+		return 0.0
+	return maxf(peso_base + peso_por_oleada * (numero_oleada - oleada_minima), 0.0)
+
+
+func es_a_distancia() -> bool:
+	return comportamiento == Comportamiento.A_DISTANCIA
+
+
+func tiene_escudo() -> bool:
+	return escudo_maximo > 0

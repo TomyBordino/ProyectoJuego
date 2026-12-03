@@ -117,7 +117,7 @@ func lanzar(origen: Vector2, objetivo: Node2D, stats: EstadisticasHechizo) -> Ar
 		var proyectil := escena_proyectil.instantiate() as Projectile
 		var direccion: Vector2 = direccion_base.rotated(angulo_inicial + paso * i)
 		proyectil.setup(origen, direccion, stats.velocidad_proyectil, stats.get_danio(),
-				stats.color, stats.rebotes)
+				stats.color, stats.rebotes, stats.elemento)
 		creados.append(proyectil)
 	return creados
 

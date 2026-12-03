@@ -63,9 +63,10 @@ func _on_projectile_spawned(projectile: Node2D) -> void:
 func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
 	if not killed_by_player:
 		return
-	_kills += 1
-	_hud.update_kills(_kills)
-	_estado.agregar_esencia(enemy.recompensa_esencia)
+	_estado.agregar_esencia(enemy.data.recompensa_esencia)
+	if enemy.data.cuenta_para_oleada: # Los proyectiles enemigos no suman.
+		_kills += 1
+		_hud.update_kills(_kills)
 
 
 func _on_oleada_completada(numero: int, recompensa: int) -> void:

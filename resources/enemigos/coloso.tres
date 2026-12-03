@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemigoData" format=3]
+
+[ext_resource type="Script" path="res://resources/enemigos/enemigo_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+nombre = "Coloso"
+color = Color(0.55, 0.12, 0.18, 1)
+radio = 26.0
+vida_base = 180
+velocidad = 34.0
+danio_contacto = 30
+recompensa_esencia = 12
+resistencia_empuje = 0.9
+oleada_minima = 5
+peso_base = 0.5
+peso_por_oleada = 0.1

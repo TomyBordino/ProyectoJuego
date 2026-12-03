@@ -1,0 +1,119 @@
+class_name EstadosComponent
+extends Node
+## Estados alterados de un enemigo:
+##
+## - Quemadura (Fuego): cada golpe agrega un stack de DPS
+##   (porcentaje del daño del golpe). Los stacks se suman.
+## - Escarcha (Hielo): -40% de velocidad durante 3 s (se refresca).
+## - Sobrecarga (Rayo sobre un enemigo con Escarcha): consume la escarcha y
+##   avisa al dueño para que detone (reacción elemental).
+##
+## El componente solo calcula; el enemigo aplica el daño y la detonación.
+
+signal estados_cambiados
+signal danio_periodico(cantidad: int)
+
+@export_group("Quemadura")
+## DPS de cada stack = daño del golpe de fuego × este porcentaje.
+@export var porcentaje_quemadura: float = 0.3
+@export var duracion_quemadura: float = 3.0
+@export var max_stacks_quemadura: int = 10
+@export var intervalo_tick: float = 0.5
+
+@export_group("Escarcha")
+@export_range(0.0, 1.0, 0.05) var reduccion_velocidad: float = 0.4
+@export var duracion_escarcha: float = 3.0
+
+var _quemadura_dps: Array[float] = []
+var _quemadura_restante: Array[float] = []
+var _tick_restante: float = 0.0
+var _danio_acumulado: float = 0.0
+var _escarcha_restante: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	_actualizar_escarcha(delta)
+	_actualizar_quemadura(delta)
+
+
+## Aplica el efecto del elemento del golpe. Devuelve true si el golpe
+## provoca una Sobrecarga.
+func aplicar_impacto(danio: Danio) -> bool:
+	if danio.es_reaccion:
+		return false
+	match danio.elemento:
+		RunaData.Elemento.FUEGO:
+			_agregar_quemadura(danio.cantidad * porcentaje_quemadura)
+		RunaData.Elemento.HIELO:
+			_escarcha_restante = duracion_escarcha
+			estados_cambiados.emit()
+		RunaData.Elemento.RAYO:
+			if esta_congelado():
+				_escarcha_restante = 0.0
+				estados_cambiados.emit()
+				return true
+	return false
+
+
+func esta_congelado() -> bool:
+	return _escarcha_restante > 0.0
+
+
+func get_multiplicador_velocidad() -> float:
+	return 1.0 - reduccion_velocidad if esta_congelado() else 1.0
+
+
+func get_stacks_quemadura() -> int:
+	return _quemadura_dps.size()
+
+
+func get_dps_quemadura() -> float:
+	var total: float = 0.0
+	for dps: float in _quemadura_dps:
+		total += dps
+	return total
+
+
+func _agregar_quemadura(dps: float) -> void:
+	if dps <= 0.0:
+		return
+	if _quemadura_dps.size() >= max_stacks_quemadura:
+		_quemadura_dps.remove_at(0) # Reemplaza el stack más viejo.
+		_quemadura_restante.remove_at(0)
+	if _quemadura_dps.is_empty():
+		_tick_restante = intervalo_tick
+	_quemadura_dps.append(dps)
+	_quemadura_restante.append(duracion_quemadura)
+	estados_cambiados.emit()
+
+
+func _actualizar_escarcha(delta: float) -> void:
+	if _escarcha_restante <= 0.0:
+		return
+	_escarcha_restante -= delta
+	if _escarcha_restante <= 0.0:
+		_escarcha_restante = 0.0
+		estados_cambiados.emit()
+
+
+func _actualizar_quemadura(delta: float) -> void:
+	if _quemadura_dps.is_empty():
+		return
+
+	_tick_restante -= delta
+	if _tick_restante <= 0.0:
+		_tick_restante += intervalo_tick
+		_danio_acumulado += get_dps_quemadura() * intervalo_tick
+		var entero: int = floori(_danio_acumulado)
+		if entero > 0:
+			_danio_acumulado -= entero
+			danio_periodico.emit(entero)
+
+	for i: int in range(_quemadura_dps.size() - 1, -1, -1):
+		_quemadura_restante[i] -= delta
+		if _quemadura_restante[i] <= 0.0:
+			_quemadura_dps.remove_at(i)
+			_quemadura_restante.remove_at(i)
+	if _quemadura_dps.is_empty():
+		_danio_acumulado = 0.0
+		estados_cambiados.emit()
