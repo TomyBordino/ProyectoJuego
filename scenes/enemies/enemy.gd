@@ -55,9 +55,15 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export_group("Animación")
 ## Aparición: escala 0 -> 1 con rebote (TRANS_BACK).
 @export var duracion_aparicion: float = 0.3
-## Bamboleo al caminar: inclinación máxima (radianes) y aplastamiento.
-@export var amplitud_bamboleo: float = 0.14
+## Paso al caminar (vista 3/4): leve inclinación (radianes), rebote vertical
+## (px por cada 14 px de radio) y aplastamiento al "pisar".
+@export var amplitud_bamboleo: float = 0.07
+@export var altura_rebote: float = 3.0
 @export var aplastamiento_paso: float = 0.06
+## Px/frame de avance horizontal necesarios para voltearse (evita parpadeo).
+@export var umbral_volteo: float = 0.15
+## Sombra elíptica en el piso: ancla al enemigo en la perspectiva 3/4.
+@export var color_sombra: Color = Color(0.0, 0.0, 0.0, 0.35)
 ## Píxeles recorridos por "paso" completo, relativo al radio (más grande = más lento).
 @export var longitud_paso_relativa: float = 2.4
 
@@ -95,6 +101,14 @@ var _intensidad_paso: float = 0.0
 var _anima_movimiento: bool = true
 ## Sprite del arquetipo (null = forma procedural de _draw).
 var _sprite: Sprite2D
+var _escala_base_sprite: Vector2 = Vector2.ONE
+var _sombra: Polygon2D
+## Vista 3/4: hacia qué lado mira (solo izquierda/derecha).
+var _mirando_izquierda: bool = false
+## Estado del paso, aplicado solo a lo visual (la colisión no se mueve).
+var _rebote: float = 0.0
+var _inclinacion: float = 0.0
+var _aplastar: float = 0.0
 ## Tiempo propio para el latido del núcleo (desfasado entre enemigos).
 var _tiempo_vida: float = 0.0
 
@@ -126,6 +140,7 @@ func _ready() -> void:
 	global_position = _start_position
 	add_to_group(&"enemies")
 	_configurar_material()
+	_crear_sombra()
 	_crear_sprite()
 	# Las balas enemigas (LINEA_RECTA) no aparecen con rebote ni bambolean.
 	_anima_movimiento = data.comportamiento != EnemigoData.Comportamiento.LINEA_RECTA
@@ -160,16 +175,17 @@ func _physics_process(delta: float) -> void:
 	var posicion_previa: Vector2 = global_position
 	if is_instance_valid(_target):
 		_actualizar_comportamiento(delta)
+	# Avance propio (sin el empuje): un golpe no lo hace darse vuelta.
+	var avance: Vector2 = global_position - posicion_previa
 	global_position += _empuje * delta
+	_actualizar_orientacion(avance.x)
 	if _anima_movimiento:
-		_actualizar_bamboleo(global_position.distance_to(posicion_previa), delta)
+		_actualizar_bamboleo(avance.length(), delta)
 	_tiempo_vida += delta
 	if _sprite == null:
-		queue_redraw() # Núcleo que late y frente que sigue al objetivo.
+		queue_redraw() # Núcleo que late y paso del constructo.
 	else:
-		# Gira suave hacia el Núcleo. Es local: el bamboleo del padre se suma.
-		_sprite.rotation = lerp_angle(_sprite.rotation, _angulo_sprite_deseado(),
-				1.0 - exp(-data.velocidad_giro_sprite * delta))
+		_actualizar_sprite()
 
 
 # --- Material y animaciones procedurales -----------------------------------
@@ -216,12 +232,13 @@ func _crear_sprite() -> void:
 	_sprite.use_parent_material = true
 	_sprite.show_behind_parent = true # Quemadura y escudo se dibujan encima.
 	if data.escala_sprite != Vector2.ZERO:
-		_sprite.scale = data.escala_sprite
+		_escala_base_sprite = data.escala_sprite
 	else:
 		var ancho: float = data.radio * 2.0 * data.tamano_sprite_relativo
-		_sprite.scale = Vector2.ONE * ancho / float(maxi(textura.get_width(), textura.get_height()))
-	_sprite.rotation = _angulo_sprite_deseado()
-	add_child(_sprite)
+		_escala_base_sprite = Vector2.ONE * ancho \
+				/ float(maxi(textura.get_width(), textura.get_height()))
+	add_child(_sprite) # Después de la sombra: se dibuja encima de ella.
+	_actualizar_sprite()
 	# El ruido sigue la UV del sprite: la disolución lo recorre entero.
 	_material_disolucion.set_shader_parameter(&"usar_uv", true)
 
@@ -236,17 +253,51 @@ func _animar_aparicion() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Inclinación lateral + aplastamiento alternado proporcional a lo que
+## Paso procedural (hasta conectar SpriteFrames): rebote vertical, leve
+## inclinación alternada y aplastamiento al apoyar, proporcional a lo que
 ## camina; quieto (tiradores en posición, congelados) vuelve a reposo.
+## Solo afecta lo visual: el nodo no rota y la colisión queda fija.
 func _actualizar_bamboleo(distancia: float, delta: float) -> void:
 	var moviendose: bool = distancia > 0.05
 	_intensidad_paso = move_toward(_intensidad_paso, 1.0 if moviendose else 0.0, delta * 4.0)
 	_fase_paso += distancia / maxf(data.radio * longitud_paso_relativa, 1.0) * TAU
-	var onda: float = sin(_fase_paso) * _intensidad_paso
-	rotation = onda * amplitud_bamboleo
-	# El aplastamiento va al doble de frecuencia: un "pisotón" por lado.
-	var aplastar: float = absf(sin(_fase_paso)) * aplastamiento_paso * _intensidad_paso
-	scale = Vector2(_escala_aparicion * (1.0 + aplastar), _escala_aparicion * (1.0 - aplastar))
+	var paso: float = absf(sin(_fase_paso)) # Dos "saltitos" por ciclo.
+	_rebote = paso * altura_rebote * (data.radio / 14.0) * _intensidad_paso
+	_inclinacion = sin(_fase_paso) * amplitud_bamboleo * _intensidad_paso
+	_aplastar = (1.0 - paso) * aplastamiento_paso * _intensidad_paso # Al tocar el piso.
+	scale = Vector2.ONE * _escala_aparicion
+
+
+## Vista 3/4: solo izquierda/derecha. Si casi no avanza en X (tirador en
+## posición, subiendo en vertical), mira hacia el Núcleo.
+func _actualizar_orientacion(avance_x: float) -> void:
+	if absf(avance_x) > umbral_volteo:
+		_mirando_izquierda = avance_x < 0.0
+	elif is_instance_valid(_target) and absf(_target.global_position.x - global_position.x) > 4.0:
+		_mirando_izquierda = _target.global_position.x < global_position.x
+
+
+func _actualizar_sprite() -> void:
+	_sprite.flip_h = _mirando_izquierda != data.sprite_mira_izquierda
+	_sprite.position = Vector2(0.0, data.desplazamiento_sprite_y - _rebote)
+	_sprite.rotation = _inclinacion
+	_sprite.scale = _escala_base_sprite * Vector2(1.0 + _aplastar, 1.0 - _aplastar)
+
+
+## Elipse oscura bajo el enemigo (detrás del cuerpo y del sprite).
+func _crear_sombra() -> void:
+	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA:
+		return # Las balas no proyectan sombra.
+	_sombra = Polygon2D.new()
+	_sombra.show_behind_parent = true
+	_sombra.color = color_sombra
+	var puntos := PackedVector2Array()
+	for i: int in 20:
+		var angulo: float = TAU * i / 20.0
+		puntos.append(Vector2(cos(angulo) * data.radio * 0.95, sin(angulo) * data.radio * 0.38))
+	_sombra.polygon = puntos
+	_sombra.position = Vector2(0.0, data.radio * 0.8)
+	add_child(_sombra)
 
 
 ## Punto de extensión: los Jefes lo sobrescriben con su máquina de estados.
@@ -468,6 +519,8 @@ func _disolver() -> void:
 	set_deferred(&"monitorable", false)
 	_forma.set_deferred(&"disabled", true)
 	set_physics_process(false)
+	if _sombra != null:
+		create_tween().tween_property(_sombra, ^"modulate:a", 0.0, duracion_disolucion)
 	if _material_disolucion == null or duracion_disolucion <= 0.0:
 		queue_free()
 		return
@@ -559,7 +612,9 @@ func _draw() -> void:
 		if _estados.esta_petrificado():
 			tinte = tinte.lerp(COLOR_PIEDRA, 0.8)
 		_sprite.self_modulate = tinte
-	else:
+	# El cuerpo y sus anillos de estado siguen el paso (rebote/inclinación).
+	aplicar_transform_cuerpo()
+	if _sprite == null:
 		var color_cuerpo: Color = data.color
 		if _estados.esta_congelado():
 			color_cuerpo = color_cuerpo.lerp(COLOR_ESCARCHA, 0.6)
@@ -578,14 +633,21 @@ func _draw() -> void:
 		var proporcion: float = _escudo / _escudo_maximo
 		var grosor: float = 2.0 + 3.0 * proporcion
 		if data.escudo_frontal and is_instance_valid(_target):
-			# Restar la rotación: _draw es local y el bamboleo rota al enemigo.
+			# Restar la inclinación del paso: el escudo apunta siempre al Núcleo.
 			var angulo: float = global_position.direction_to(_target.global_position).angle() \
-					- rotation
+					- _inclinacion
 			var mitad: float = deg_to_rad(data.angulo_escudo * 0.5)
 			draw_arc(Vector2.ZERO, data.radio + 6.0, angulo - mitad, angulo + mitad, 20,
 					COLOR_ESCUDO, grosor)
 		else:
 			draw_arc(Vector2.ZERO, data.radio + 6.0, 0.0, TAU, 32, COLOR_ESCUDO, grosor)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Transform del paso para dibujar el cuerpo (los Jefes lo usan para su corona).
+func aplicar_transform_cuerpo() -> void:
+	draw_set_transform(Vector2(0.0, -_rebote), _inclinacion,
+			Vector2(1.0 + _aplastar, 1.0 - _aplastar))
 
 
 # --- Constructo procedural (sin sprite) --------------------------------------
@@ -597,9 +659,8 @@ func _dibujar_constructo(color_base: Color) -> void:
 	var neon: Color = _hdr(color_base, intensidad_neon)
 	var latido: float = 0.5 + 0.5 * sin(_tiempo_vida * 5.0 + _fase_paso)
 	var nucleo: Color = _hdr(color_base, intensidad_nucleo + latido * 0.8)
-	# _draw es local y el bamboleo rota al nodo: compensar para que el
-	# frente siga apuntando al objetivo.
-	var frente: float = _get_angulo_frente() - rotation
+	# Vista 3/4: el constructo no rota hacia el objetivo, solo mira a un lado.
+	var frente: float = PI if _mirando_izquierda else 0.0
 
 	if data.forma == EnemigoData.Forma.ORBE:
 		# Balas: sólidas y brillantes, tienen que leerse al instante.
@@ -655,20 +716,6 @@ func _silueta(forma: EnemigoData.Forma, r: float, frente: float) -> PackedVector
 		EnemigoData.Forma.OCTOGONO:
 			return _poligono_regular(8, r, frente + TAU / 16.0)
 	return _poligono_regular(16, r, 0.0)
-
-
-## Rotación local del sprite para que su "frente" mire al objetivo.
-func _angulo_sprite_deseado() -> float:
-	return _get_angulo_frente() + deg_to_rad(data.orientacion_sprite)
-
-
-func _get_angulo_frente() -> float:
-	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA \
-			and _direccion_fija != Vector2.ZERO:
-		return _direccion_fija.angle()
-	if is_instance_valid(_target):
-		return global_position.direction_to(_target.global_position).angle()
-	return 0.0
 
 
 static func _poligono_regular(lados: int, radio: float, angulo: float) -> PackedVector2Array:

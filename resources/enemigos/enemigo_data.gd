@@ -38,11 +38,12 @@ enum Forma {
 @export var escala_sprite: Vector2 = Vector2.ZERO
 ## Ancho en pantalla = diámetro de colisión × este factor (modo automático).
 @export var tamano_sprite_relativo: float = 1.6
-## Hacia dónde mira el dibujo: 90 = hacia arriba (lo usual en arte top-down),
-## 0 = hacia la derecha.
-@export_range(-180.0, 180.0, 1.0, "suffix:°") var orientacion_sprite: float = 90.0
-## Qué tan rápido gira para mirar al Núcleo (más alto = más brusco).
-@export var velocidad_giro_sprite: float = 6.0
+## Vista 3/4: el sprite nunca rota, solo se voltea (flip_h) según hacia
+## dónde avanza. Marcar si el dibujo original mira a la IZQUIERDA.
+@export var sprite_mira_izquierda: bool = false
+## Desplazamiento vertical del sprite (negativo = más arriba) para que los
+## "pies" queden sobre el origen del enemigo (lo que usa el Y-sort).
+@export var desplazamiento_sprite_y: float = 0.0
 
 @export_group("Estadísticas")
 @export var vida_base: int = 20

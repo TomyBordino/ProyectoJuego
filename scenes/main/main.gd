@@ -10,9 +10,9 @@ extends Node2D
 ## Meta-progresión: al iniciar lee de SaveManager el núcleo elegido y las
 ## mejoras permanentes; al perder registra los Fragmentos Arcanos ganados.
 
-@onready var _core: Core = $Core
+@onready var _core: Core = $Entidades/Core
 @onready var _spawner: EnemySpawner = $EnemySpawner
-@onready var _enemies: Node2D = $Enemies
+@onready var _enemies: Node2D = $Entidades/Enemies
 @onready var _projectiles: Node2D = $Projectiles
 @onready var _oleadas: GestorDeOleadas = $GestorDeOleadas
 @onready var _estado: EstadoPartida = $EstadoPartida

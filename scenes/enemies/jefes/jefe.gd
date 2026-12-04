@@ -124,9 +124,11 @@ func _die(killed_by_player: bool) -> void:
 
 func _draw() -> void:
 	super()
+	aplicar_transform_cuerpo() # La corona sigue el paso del cuerpo.
 	# Corona: anillo exterior + marcas que indican la fase actual.
 	var color_fase: Color = Color(1.0, 0.35, 0.7) if _fase == Fase.ABANICO else Color(0.6, 0.8, 1.0)
 	draw_arc(Vector2.ZERO, data.radio - 6.0, 0.0, TAU, 40, color_fase, 3.0)
 	for i: int in 6:
 		var direccion: Vector2 = Vector2.from_angle(TAU * i / 6.0)
 		draw_line(direccion * (data.radio - 12.0), direccion * (data.radio - 2.0), color_fase, 3.0)
+	draw_set_transform(Vector2.ZERO)

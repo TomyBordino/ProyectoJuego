@@ -64,12 +64,16 @@ environment = SubResource("Environment_glow")
 [node name="EstadoPartida" type="Node" parent="."]
 script = ExtResource("5_estado")
 
-[node name="Core" parent="." instance=ExtResource("2_core")]
+[node name="Entidades" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Core" parent="Entidades" instance=ExtResource("2_core")]
 process_mode = 1
 position = Vector2(640, 360)
 
-[node name="Enemies" type="Node2D" parent="."]
+[node name="Enemies" type="Node2D" parent="Entidades"]
 process_mode = 1
+y_sort_enabled = true
 
 [node name="Projectiles" type="Node2D" parent="."]
 process_mode = 1
@@ -83,14 +87,14 @@ script = ExtResource("15_camara")
 
 [node name="EnemySpawner" parent="." node_paths=PackedStringArray("target") instance=ExtResource("3_spawner")]
 process_mode = 1
-target = NodePath("../Core")
+target = NodePath("../Entidades/Core")
 
 [node name="GestorDeOleadas" type="Node" parent="." node_paths=PackedStringArray("spawner", "gestor_runas", "contenedor_enemigos", "contenedor_proyectiles")]
 process_mode = 1
 script = ExtResource("6_oleadas")
 spawner = NodePath("../EnemySpawner")
-gestor_runas = NodePath("../Core/GestorDeRunas")
-contenedor_enemigos = NodePath("../Enemies")
+gestor_runas = NodePath("../Entidades/Core/GestorDeRunas")
+contenedor_enemigos = NodePath("../Entidades/Enemies")
 contenedor_proyectiles = NodePath("../Projectiles")
 arquetipos = Array[ExtResource("8_enemigo_data")]([ExtResource("9_basico"), ExtResource("10_enjambre"), ExtResource("11_escudado"), ExtResource("12_tirador"), ExtResource("13_coloso"), ExtResource("14_invocador")])
 escena_jefe = ExtResource("16_jefe")
@@ -104,7 +108,7 @@ escena_jefe = ExtResource("16_jefe")
 [node name="SinergiaManager" type="Node" parent="." node_paths=PackedStringArray("gestor")]
 process_mode = 1
 script = ExtResource("18_sinergias")
-gestor = NodePath("../Core/GestorDeRunas")
+gestor = NodePath("../Entidades/Core/GestorDeRunas")
 
 [node name="PanelSinergias" type="CanvasLayer" parent="." node_paths=PackedStringArray("manager")]
 script = ExtResource("19_panel_sinergias")
