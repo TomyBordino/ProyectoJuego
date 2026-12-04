@@ -24,3 +24,5 @@ distancia_preferida = 260.0
 intervalo_ataque = 2.5
 cantidad_por_ataque = 1
 invocacion = ExtResource("2_invocacion")
+proporcion_en_nivel = 0.2
+dispersion_grupo = 60.0

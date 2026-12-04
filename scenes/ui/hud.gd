@@ -13,6 +13,7 @@ var _texto_escudo: String = ""
 @onready var _xp_label: Label = $MargenSuperior/TopLeft/FilaNivel/XPLabel
 @onready var _puntos_badge: Label = $MargenSuperior/TopLeft/FilaNivel/PuntosBadge
 @onready var _oleada_label: Label = $MargenSuperior/TopLeft/OleadaLabel
+@onready var _nivel_progreso: ProgressBar = $MargenSuperior/TopLeft/NivelProgreso
 @onready var _esencia_label: Label = $MargenSuperior/TopLeft/EsenciaLabel
 @onready var _kills_label: Label = $MargenSuperior/TopLeft/KillsLabel
 @onready var _game_over_label: Label = $GameOverLabel
@@ -23,10 +24,10 @@ var _texto_escudo: String = ""
 @onready var _escudo_jefe: ProgressBar = $BarraJefe/EscudoJefe
 
 var _tween_xp: Tween
-var _oleada: int = 0
-var _segundos: int = 0
+var _tween_nivel: Tween
+var _nivel_combate: int = 1
 var _eliminados: int = 0
-var _objetivo: int = 0
+var _total: int = 0
 
 
 func _ready() -> void:
@@ -75,20 +76,28 @@ func update_esencia(esencia: int) -> void:
 	_esencia_label.text = "Esencia: %d" % esencia
 
 
-func update_oleada(numero: int) -> void:
-	_oleada = numero
-	_refrescar_oleada()
+## Nuevo nivel de combate: la barra de progreso arranca vacía.
+func update_nivel_combate(nivel: int, total_enemigos: int) -> void:
+	_nivel_combate = nivel
+	_eliminados = 0
+	_total = total_enemigos
+	if _tween_nivel != null and _tween_nivel.is_valid():
+		_tween_nivel.kill()
+	_nivel_progreso.max_value = maxi(total_enemigos, 1)
+	_nivel_progreso.value = 0.0
+	_refrescar_nivel()
 
 
-func update_tiempo(segundos_restantes: int) -> void:
-	_segundos = segundos_restantes
-	_refrescar_oleada()
-
-
-func update_progreso(eliminados: int, objetivo: int) -> void:
+## "Nivel X  •  Enemigos: eliminados / total" + barra que avanza suave.
+func update_progreso_nivel(eliminados: int, total: int) -> void:
 	_eliminados = eliminados
-	_objetivo = objetivo
-	_refrescar_oleada()
+	_total = total
+	_nivel_progreso.max_value = maxi(total, 1)
+	if _tween_nivel != null and _tween_nivel.is_valid():
+		_tween_nivel.kill()
+	_tween_nivel = create_tween()
+	_tween_nivel.tween_property(_nivel_progreso, ^"value", float(eliminados), 0.15)
+	_refrescar_nivel()
 
 
 # --- Jefe ------------------------------------------------------------------
@@ -117,22 +126,18 @@ func update_reliquias(nombres: PackedStringArray) -> void:
 	_reliquias_label.text = "Reliquias: " + ", ".join(nombres)
 
 
-func show_game_over(oleada_alcanzada: int = 0, fragmentos_ganados: int = 0,
+func show_game_over(nivel_alcanzado: int = 0, fragmentos_ganados: int = 0,
 		nivel_cuenta: int = 1, niveles_subidos: int = 0, xp_cuenta: float = 0.0) -> void:
 	var cuenta: String = "Cuenta Nv. %d   ·   +%d XP" % [nivel_cuenta, roundi(xp_cuenta)]
 	if niveles_subidos > 0:
 		cuenta += "   ·   ¡%d nivel%s de cuenta!" % [niveles_subidos,
 				"" if niveles_subidos == 1 else "es"]
 	_game_over_label.text = ("EL NÚCLEO HA CAÍDO\n"
-			+ "Oleada alcanzada: %d   ·   +%d Fragmentos Arcanos\n" % [oleada_alcanzada, fragmentos_ganados]
+			+ "Nivel alcanzado: %d   ·   +%d Fragmentos Arcanos\n" % [nivel_alcanzado, fragmentos_ganados]
 			+ cuenta + "\n\n"
 			+ "Enter: reintentar   ·   Esc: menú principal")
 	_game_over_label.show()
 
 
-func _refrescar_oleada() -> void:
-	if _segundos < 0: # Oleada de jefe: sin límite de tiempo.
-		_oleada_label.text = "Oleada %d  ·  ¡JEFE!" % _oleada
-		return
-	_oleada_label.text = "Oleada %d  ·  %d:%02d  ·  %d/%d" % [
-		_oleada, floori(_segundos / 60.0), _segundos % 60, _eliminados, _objetivo]
+func _refrescar_nivel() -> void:
+	_oleada_label.text = "Nivel %d  •  Enemigos: %d / %d" % [_nivel_combate, _eliminados, _total]

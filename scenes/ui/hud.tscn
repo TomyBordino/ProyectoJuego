@@ -30,6 +30,13 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_relleno_nivel"]
+bg_color = Color(0.75, 0.55, 1, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
 [sub_resource type="StyleBoxFlat" id="StyleBox_badge_puntos"]
 bg_color = Color(1, 0.78, 0.25, 1)
 corner_radius_top_left = 8
@@ -102,7 +109,16 @@ text = "Núcleo: 100 / 100"
 
 [node name="OleadaLabel" type="Label" parent="MargenSuperior/TopLeft"]
 layout_mode = 2
-text = "Oleada 1  ·  0:30  ·  0/15"
+text = "Nivel 1  •  Enemigos: 0 / 8"
+
+[node name="NivelProgreso" type="ProgressBar" parent="MargenSuperior/TopLeft"]
+custom_minimum_size = Vector2(260, 4)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBox_fondo_xp")
+theme_override_styles/fill = SubResource("StyleBox_relleno_nivel")
+max_value = 8.0
+show_percentage = false
 
 [node name="EsenciaLabel" type="Label" parent="MargenSuperior/TopLeft"]
 layout_mode = 2

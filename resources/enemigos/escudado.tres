@@ -23,3 +23,5 @@ escudo_maximo = 45
 escudo_frontal = true
 angulo_escudo = 140.0
 multiplicador_elemental_escudo = 2.5
+proporcion_en_nivel = 0.2
+dispersion_grupo = 60.0

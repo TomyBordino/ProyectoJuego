@@ -2,8 +2,8 @@ extends Node2D
 ## Orquestador de la partida: conecta las señales entre sistemas y es dueño
 ## de los contenedores de enemigos y proyectiles.
 ##
-## Flujo: oleada → oleada_completada → [si fue de Jefe: elegir Reliquia]
-##        → tienda → "Siguiente Oleada" → oleada...
+## Flujo: nivel (cuota fija) → nivel_completado → recompensa (Esencia + XP)
+##        → [si fue de Jefe: elegir Reliquia] → tienda → "Siguiente Nivel" → nivel...
 ## Main usa process_mode = ALWAYS para leer el input de reinicio en pausa;
 ## los nodos de gameplay usan PAUSABLE.
 ##
@@ -70,11 +70,10 @@ func _ready() -> void:
 
 	_estado.esencia_cambiada.connect(_hud.update_esencia)
 
-	_oleadas.oleada_iniciada.connect(_hud.update_oleada)
-	_oleadas.oleada_iniciada.connect(_on_oleada_iniciada_metricas)
-	_oleadas.tiempo_actualizado.connect(_hud.update_tiempo)
-	_oleadas.progreso_actualizado.connect(_hud.update_progreso)
-	_oleadas.oleada_completada.connect(_on_oleada_completada)
+	_oleadas.nivel_iniciado.connect(_hud.update_nivel_combate)
+	_oleadas.nivel_iniciado.connect(_on_nivel_iniciado_metricas)
+	_oleadas.progreso_nivel.connect(_hud.update_progreso_nivel)
+	_oleadas.nivel_completado.connect(_on_nivel_completado)
 
 	_aplicar_meta_progresion() # Antes de configurar la tienda: define las ranuras.
 
@@ -93,7 +92,7 @@ func _ready() -> void:
 	_hud.update_kills(_kills)
 	_hud.update_esencia(_estado.esencia)
 
-	_oleadas.iniciar_siguiente_oleada()
+	_oleadas.iniciar_siguiente_nivel()
 
 
 func _process(_delta: float) -> void:
@@ -173,18 +172,20 @@ func _on_puntos_maestria_cambiados(_valor: int) -> void:
 	_hud.update_nivel(_core.nivel.nivel_actual, _core.nivel.puntos_maestria)
 
 
-## Medidor de DPS: cronómetro y métricas desde cero en cada oleada.
-func _on_oleada_iniciada_metricas(_numero: int) -> void:
+## Medidor de DPS: cronómetro y métricas desde cero en cada nivel.
+func _on_nivel_iniciado_metricas(_nivel: int, _total: int) -> void:
 	_core.runas.iniciar_registro_ronda()
 	_estado.reiniciar_metricas_reserva()
 
 
-func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: bool) -> void:
+## Recompensa del nivel: Esencia fija + XP del Núcleo (con meta y Cosecha).
+func _on_nivel_completado(nivel: int) -> void:
 	_core.runas.finalizar_registro_ronda()
-	_estado.agregar_esencia(recompensa)
-	_ultima_oleada_superada = numero
+	_estado.agregar_esencia(_oleadas.get_recompensa_esencia())
+	_core.nivel.ganar_xp(_oleadas.get_recompensa_xp() * _core.nivel.get_multiplicador_xp())
+	_ultima_oleada_superada = nivel
 	# Tras un Jefe, primero la Reliquia; si ya no quedan, directo a la tienda.
-	if fue_oleada_de_jefe and _selector_reliquias.abrir(_estado.reliquias):
+	if _oleadas.fue_nivel_de_jefe() and _selector_reliquias.abrir(_estado.reliquias):
 		_core.set_controles_activos(false)
 		return
 	_abrir_tienda()
@@ -194,7 +195,7 @@ func _abrir_tienda() -> void:
 	_core.set_controles_activos(false)
 	_estado.aplicar_interes() # Reliquia Cáliz de la Usura (0 si no la tenés).
 	_estado.aplicar_interes_meta(SaveManager.get_porcentaje_interes()) # Interés Arcano.
-	_hud.hide() # La tienda tiene su propia cabecera (oleada y Esencia).
+	_hud.hide() # La tienda tiene su propia cabecera (nivel y Esencia).
 	_tienda.abrir(_ultima_oleada_superada)
 
 
@@ -217,7 +218,7 @@ func _on_siguiente_oleada_presionada() -> void:
 	_hud.show()
 	_core.set_controles_activos(true)
 	_core.recargar_escudo()
-	_oleadas.iniciar_siguiente_oleada()
+	_oleadas.iniciar_siguiente_nivel()
 
 
 ## Sacudida proporcional al golpe: un Enjambre apenas se nota, un Coloso sí.
@@ -230,9 +231,9 @@ func _on_core_destroyed() -> void:
 	_is_game_over = true
 	_core.runas.finalizar_registro_ronda()
 	_oleadas.detener()
-	var oleada: int = _oleadas.numero_oleada
-	var fragmentos: int = SaveManager.registrar_fin_partida(oleada, _core.nivel.xp_total_partida)
-	_hud.show_game_over(oleada, fragmentos, SaveManager.nivel_cuenta,
+	var nivel: int = _oleadas.nivel_actual
+	var fragmentos: int = SaveManager.registrar_fin_partida(nivel, _core.nivel.xp_total_partida)
+	_hud.show_game_over(nivel, fragmentos, SaveManager.nivel_cuenta,
 			SaveManager.ultimos_niveles_cuenta, SaveManager.ultima_xp_cuenta)
 	get_tree().paused = true
 

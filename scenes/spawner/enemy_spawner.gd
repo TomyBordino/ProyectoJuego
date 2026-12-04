@@ -2,6 +2,8 @@ class_name EnemySpawner
 extends Node
 ## Genera enemigos en el borde de la pantalla (un poco por fuera).
 ##
+## Con el sistema de niveles, GestorDeOleadas marca el ritmo y llama a
+## spawn_lote(); el timer propio (spawn_tick) queda para modos libres.
 ## En cada tick elige un arquetipo por sorteo ponderado (tabla que define
 ## GestorDeOleadas) y genera un grupo de `data.tamanio_grupo` enemigos.
 ## También crea las invocaciones que piden los enemigos (proyectiles de
@@ -15,7 +17,7 @@ signal enemy_spawned(enemy: Enemy)
 @export var spawn_interval: float = 1.5
 @export var spawn_margin: float = 32.0 ## Distancia fuera de pantalla.
 
-## Escalado de dificultad; lo ajusta GestorDeOleadas al iniciar cada oleada.
+## Escalado de dificultad; lo ajusta GestorDeOleadas al iniciar cada nivel.
 var multiplicador_vida: float = 1.0
 var multiplicador_velocidad: float = 1.0
 var grupos_por_spawn: int = 1
@@ -80,6 +82,20 @@ func crear_enemigo(data: EnemigoData, posicion: Vector2, direccion: Vector2 = Ve
 	enemy.invocacion_solicitada.connect(crear_enemigo)
 	enemy_spawned.emit(enemy)
 	return enemy
+
+
+## Lote de un nivel: todos salen juntos de un mismo punto del borde
+## (dispersos), uno por EnemigoData. Devuelve los creados para que
+## GestorDeOleadas los cuente en la cuota.
+func spawn_lote(datas: Array[EnemigoData]) -> Array[Enemy]:
+	var creados: Array[Enemy] = []
+	var centro: Vector2 = _get_random_edge_position()
+	for data: EnemigoData in datas:
+		var desvio := Vector2.ZERO
+		if datas.size() > 1:
+			desvio = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * data.dispersion_grupo
+		creados.append(crear_enemigo(data, centro + desvio))
+	return creados
 
 
 ## Aparece desde un borde de la pantalla, como cualquier enemigo.

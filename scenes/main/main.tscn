@@ -14,12 +14,10 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/reliquias/selector_reliquias.tscn" id="17_reliquias"]
 [ext_resource type="Script" path="res://scenes/sinergias/sinergia_manager.gd" id="18_sinergias"]
 [ext_resource type="Script" path="res://scenes/ui/sinergias/panel_sinergias.gd" id="19_panel_sinergias"]
-[ext_resource type="Resource" path="res://resources/enemigos/basico.tres" id="9_basico"]
 [ext_resource type="Resource" path="res://resources/enemigos/enjambre.tres" id="10_enjambre"]
 [ext_resource type="Resource" path="res://resources/enemigos/escudado.tres" id="11_escudado"]
 [ext_resource type="Resource" path="res://resources/enemigos/tirador.tres" id="12_tirador"]
 [ext_resource type="Resource" path="res://resources/enemigos/coloso.tres" id="13_coloso"]
-[ext_resource type="Resource" path="res://resources/enemigos/invocador.tres" id="14_invocador"]
 
 [sub_resource type="Environment" id="Environment_glow"]
 background_mode = 3
@@ -96,7 +94,9 @@ spawner = NodePath("../EnemySpawner")
 gestor_runas = NodePath("../Entidades/Core/GestorDeRunas")
 contenedor_enemigos = NodePath("../Entidades/Enemies")
 contenedor_proyectiles = NodePath("../Projectiles")
-arquetipos = Array[ExtResource("8_enemigo_data")]([ExtResource("9_basico"), ExtResource("10_enjambre"), ExtResource("11_escudado"), ExtResource("12_tirador"), ExtResource("13_coloso"), ExtResource("14_invocador")])
+arquetipo_base = ExtResource("10_enjambre")
+arquetipos = Array[ExtResource("8_enemigo_data")]([ExtResource("11_escudado"), ExtResource("12_tirador")])
+data_coloso = ExtResource("13_coloso")
 escena_jefe = ExtResource("16_jefe")
 
 [node name="HUD" parent="." instance=ExtResource("4_hud")]

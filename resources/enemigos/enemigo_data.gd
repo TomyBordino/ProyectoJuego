@@ -63,6 +63,9 @@ enum Forma {
 @export var peso_base: float = 1.0
 ## Cuánto sube (o baja) su probabilidad por cada oleada desde la mínima.
 @export var peso_por_oleada: float = 0.0
+## Fracción de la cuota del nivel que ocupa este arquetipo desde su
+## `oleada_minima` (0.2 = 20%). El arquetipo base rellena el resto.
+@export_range(0.0, 1.0, 0.05) var proporcion_en_nivel: float = 0.0
 @export var tamanio_grupo: int = 1
 @export var dispersion_grupo: float = 40.0
 

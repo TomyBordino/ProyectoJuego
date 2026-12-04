@@ -67,7 +67,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
-text = "Oleada 1 superada"
+text = "Nivel 1 superado"
 
 [node name="EsenciaLabel" type="Label" parent="Margen/Contenido/Cabecera"]
 unique_name_in_owner = true
@@ -148,4 +148,4 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(240, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Siguiente Oleada ►"
+text = "Siguiente Nivel ►"

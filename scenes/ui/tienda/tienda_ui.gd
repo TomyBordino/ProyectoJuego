@@ -257,7 +257,7 @@ func _refrescar_maestria() -> void:
 
 
 func abrir(oleada_superada: int) -> void:
-	_titulo.text = "Oleada %d superada" % oleada_superada
+	_titulo.text = "Nivel %d superado" % oleada_superada
 	_oleada_actual = maxi(oleada_superada, 1)
 	_costo_reroll = costo_reroll_inicial
 	_deseleccionar()
