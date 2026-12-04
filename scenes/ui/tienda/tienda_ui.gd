@@ -99,6 +99,10 @@ var _sonido_fusion: AudioStreamPlayer
 var panel_dps: PanelDPS
 var _ventana_dps: PanelContainer
 var _boton_dps: Button
+## Maestría del Núcleo: 1 botón por rama (se gastan Puntos de Maestría).
+var _nivel_manager: NivelManager
+var _label_maestria: Label
+var _botones_maestria: Dictionary = {} ## NivelManager.Rama -> Button
 
 @onready var _titulo: Label = %Titulo
 @onready var _esencia_label: Label = %EsenciaLabel
@@ -203,12 +207,62 @@ func configurar(estado: EstadoPartida, gestor_runas: GestorDeRunas,
 	_ranuras_reserva = _crear_ranuras(_contenedor_reserva, _estado.tamanio_reserva, Origen.RESERVA)
 
 
+## Fila "Maestría" bajo la cabecera: las 4 ramas incrementales sin tope.
+## Llamar una vez desde Main (después de configurar()).
+func configurar_maestria(nivel_manager: NivelManager) -> void:
+	_nivel_manager = nivel_manager
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override(&"separation", 8)
+	var cabecera: Control = _titulo.get_parent()
+	cabecera.get_parent().add_child(fila)
+	cabecera.get_parent().move_child(fila, cabecera.get_index() + 1)
+
+	_label_maestria = Label.new()
+	_label_maestria.custom_minimum_size = Vector2(150.0, 0.0)
+	_label_maestria.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_label_maestria.add_theme_font_size_override(&"font_size", 15)
+	_label_maestria.add_theme_color_override(&"font_color", Color(1.0, 0.82, 0.35))
+	fila.add_child(_label_maestria)
+	for rama: NivelManager.Rama in NivelManager.Rama.values():
+		var boton := Button.new()
+		boton.custom_minimum_size = Vector2(205.0, 42.0)
+		boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		boton.add_theme_font_size_override(&"font_size", 12)
+		boton.add_theme_color_override(&"font_color", NivelManager.color_rama(rama))
+		boton.focus_mode = Control.FOCUS_NONE
+		boton.pressed.connect(_on_maestria_presionada.bind(rama))
+		fila.add_child(boton)
+		_botones_maestria[rama] = boton
+	nivel_manager.puntos_cambiados.connect(_refrescar_maestria.unbind(1))
+	_refrescar_maestria()
+
+
+func _on_maestria_presionada(rama: NivelManager.Rama) -> void:
+	if _nivel_manager.comprar_rama(rama):
+		NivelRunaUI.destellar(_botones_maestria[rama])
+		_refrescar() # Las stats cambiaron: precios/DPS/descripciones al día.
+
+
+func _refrescar_maestria() -> void:
+	if _nivel_manager == null:
+		return
+	var puntos: int = _nivel_manager.puntos_maestria
+	_label_maestria.text = "Maestría Nv.%d\n%d punto%s" % [_nivel_manager.nivel_actual, puntos,
+			"" if puntos == 1 else "s"]
+	for rama: NivelManager.Rama in _botones_maestria:
+		var boton: Button = _botones_maestria[rama]
+		boton.text = "%s  Nv.%d\n%s" % [NivelManager.nombre_rama(rama),
+				_nivel_manager.get_nivel_rama(rama), _nivel_manager.describir_rama(rama)]
+		boton.disabled = puntos <= 0
+
+
 func abrir(oleada_superada: int) -> void:
 	_titulo.text = "Oleada %d superada" % oleada_superada
 	_oleada_actual = maxi(oleada_superada, 1)
 	_costo_reroll = costo_reroll_inicial
 	_deseleccionar()
 	_generar_ofertas()
+	_refrescar_maestria()
 	show()
 	_resolver_fusiones() # Por si el kit inicial ya trae copias repetidas.
 	_refrescar()

@@ -18,6 +18,10 @@ extends Node2D
 @onready var _estado: EstadoPartida = $EstadoPartida
 const RUTA_SUELO: String = "res://assets/sprites/arena_floor.png"
 
+## Fracción de Esencia acumulada por Cosecha (3 × 1.08 = 3.24: el 0.24
+## no se pierde, se junta hasta completar una unidad).
+var _resto_esencia: float = 0.0
+
 @onready var _suelo: Node2D = $Suelo
 @onready var _suelo_procedural: ColorRect = $Suelo/Procedural
 @onready var _suelo_textura: Sprite2D = $Suelo/Textura
@@ -75,6 +79,11 @@ func _ready() -> void:
 	_aplicar_meta_progresion() # Antes de configurar la tienda: define las ranuras.
 
 	_tienda.configurar(_estado, _core.runas, _core.estadisticas)
+	_tienda.configurar_maestria(_core.nivel)
+	_core.nivel.xp_cambiada.connect(_hud.update_xp)
+	_core.nivel.puntos_cambiados.connect(_on_puntos_maestria_cambiados)
+	_core.nivel.nucleo_subio_nivel.connect(_on_puntos_maestria_cambiados)
+	_core.nivel.configurar(_core.estadisticas, SaveManager.get_valor_mejora(SaveManager.MEJORA_XP))
 	_tienda.siguiente_oleada_presionada.connect(_on_siguiente_oleada_presionada)
 	_selector_reliquias.reliquia_elegida.connect(_on_reliquia_elegida)
 	_estado.reliquias_cambiadas.connect(_on_reliquias_cambiadas)
@@ -133,10 +142,35 @@ func _on_projectile_spawned(projectile: Node2D) -> void:
 func _on_enemy_died(enemy: Enemy, killed_by_player: bool) -> void:
 	if not killed_by_player:
 		return
-	_estado.agregar_esencia(enemy.data.recompensa_esencia)
+	# Cosecha: +8% Esencia por nivel (con arrastre de la parte decimal).
+	_resto_esencia += enemy.data.recompensa_esencia * _core.nivel.get_multiplicador_esencia()
+	var esencia_entera: int = floori(_resto_esencia)
+	_resto_esencia -= esencia_entera
+	_estado.agregar_esencia(esencia_entera)
+	_soltar_orbes_xp(enemy)
 	if enemy.data.cuenta_para_oleada: # Los proyectiles enemigos no suman.
 		_kills += 1
 		_hud.update_kills(_kills)
+
+
+## XP por orbes: 1 orbe cada ~4 XP (máx. 6), mitad cian y mitad dorados.
+## La XP ya sale multiplicada (meta "Resonancia Arcana" + Cosecha).
+func _soltar_orbes_xp(enemy: Enemy) -> void:
+	var xp: float = enemy.data.xp_otorgada * _core.nivel.get_multiplicador_xp()
+	if xp <= 0.0:
+		return
+	var cantidad: int = clampi(ceili(enemy.data.xp_otorgada / 4.0), 1, 6)
+	for i: int in cantidad:
+		var orbe := OrbeXP.new()
+		Efectos.agregar(self, orbe)
+		var color: Color = OrbeXP.COLOR_DORADO if i % 2 == 1 else OrbeXP.COLOR_CIAN
+		orbe.configurar(enemy.global_position, _core, _core.nivel, xp / cantidad, color,
+				0.2 + i * 0.03)
+
+
+## Nivel o puntos cambiaron: el HUD lee ambos del NivelManager.
+func _on_puntos_maestria_cambiados(_valor: int) -> void:
+	_hud.update_nivel(_core.nivel.nivel_actual, _core.nivel.puntos_maestria)
 
 
 ## Medidor de DPS: cronómetro y métricas desde cero en cada oleada.
@@ -159,6 +193,7 @@ func _on_oleada_completada(numero: int, recompensa: int, fue_oleada_de_jefe: boo
 func _abrir_tienda() -> void:
 	_core.set_controles_activos(false)
 	_estado.aplicar_interes() # Reliquia Cáliz de la Usura (0 si no la tenés).
+	_estado.aplicar_interes_meta(SaveManager.get_porcentaje_interes()) # Interés Arcano.
 	_hud.hide() # La tienda tiene su propia cabecera (oleada y Esencia).
 	_tienda.abrir(_ultima_oleada_superada)
 
@@ -196,7 +231,9 @@ func _on_core_destroyed() -> void:
 	_core.runas.finalizar_registro_ronda()
 	_oleadas.detener()
 	var oleada: int = _oleadas.numero_oleada
-	_hud.show_game_over(oleada, SaveManager.registrar_fin_partida(oleada))
+	var fragmentos: int = SaveManager.registrar_fin_partida(oleada, _core.nivel.xp_total_partida)
+	_hud.show_game_over(oleada, fragmentos, SaveManager.nivel_cuenta,
+			SaveManager.ultimos_niveles_cuenta, SaveManager.ultima_xp_cuenta)
 	get_tree().paused = true
 
 

@@ -119,8 +119,14 @@ theme_override_font_sizes/font_size = 26
 text = "Santuario Arcano  ·  se guarda automáticamente"
 horizontal_alignment = 1
 
-[node name="Filas" type="VBoxContainer" parent="Margen/Contenido/SantuarioArcano"]
+[node name="Desplazamiento" type="ScrollContainer" parent="Margen/Contenido/SantuarioArcano"]
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Filas" type="VBoxContainer" parent="Margen/Contenido/SantuarioArcano/Desplazamiento"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
 [node name="BotonVolver" type="Button" parent="Margen/Contenido/SantuarioArcano"]

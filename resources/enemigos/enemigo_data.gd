@@ -50,6 +50,9 @@ enum Forma {
 @export var velocidad: float = 80.0
 @export var danio_contacto: int = 10
 @export var recompensa_esencia: int = 3
+## XP del Núcleo al morir a manos del jugador (según su tier). 0 = nada
+## (balas enemigas). Se entrega con orbes que vuelan al Núcleo.
+@export var xp_otorgada: float = 0.0
 ## 0 = sale despedido con cada golpe, 1 = inamovible.
 @export_range(0.0, 1.0, 0.05) var resistencia_empuje: float = 0.0
 ## false para proyectiles enemigos: no suman al objetivo de la oleada.

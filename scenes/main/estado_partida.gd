@@ -138,6 +138,14 @@ func aplicar_interes() -> int:
 	return ganancia
 
 
+## Mejora permanente "Interés Arcano": % de la Esencia sin gastar al
+## cerrar la oleada (el tope de 20% lo aplica SaveManager).
+func aplicar_interes_meta(porcentaje: float) -> int:
+	var ganancia: int = floori(esencia * maxf(porcentaje, 0.0))
+	agregar_esencia(ganancia)
+	return ganancia
+
+
 static func hay_reliquia(efecto: ReliquiaData.Efecto) -> bool:
 	return actual != null and actual.tiene_efecto(efecto)
 

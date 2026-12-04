@@ -8,6 +8,10 @@ var _texto_escudo: String = ""
 
 @onready var _health_bar: ProgressBar = $MargenSuperior/TopLeft/HealthBar
 @onready var _health_label: Label = $MargenSuperior/TopLeft/HealthLabel
+@onready var _xp_bar: ProgressBar = $MargenSuperior/TopLeft/XPBar
+@onready var _nivel_label: Label = $MargenSuperior/TopLeft/FilaNivel/NivelLabel
+@onready var _xp_label: Label = $MargenSuperior/TopLeft/FilaNivel/XPLabel
+@onready var _puntos_badge: Label = $MargenSuperior/TopLeft/FilaNivel/PuntosBadge
 @onready var _oleada_label: Label = $MargenSuperior/TopLeft/OleadaLabel
 @onready var _esencia_label: Label = $MargenSuperior/TopLeft/EsenciaLabel
 @onready var _kills_label: Label = $MargenSuperior/TopLeft/KillsLabel
@@ -18,6 +22,7 @@ var _texto_escudo: String = ""
 @onready var _vida_jefe: ProgressBar = $BarraJefe/VidaJefe
 @onready var _escudo_jefe: ProgressBar = $BarraJefe/EscudoJefe
 
+var _tween_xp: Tween
 var _oleada: int = 0
 var _segundos: int = 0
 var _eliminados: int = 0
@@ -35,6 +40,25 @@ func update_health(current: int, maximum: int) -> void:
 	_health_bar.value = current
 	_texto_vida = "Núcleo: %d / %d" % [current, maximum]
 	_health_label.text = _texto_vida + _texto_escudo
+
+
+## Barra de XP del Núcleo (sube suave: se ve "cargarse" con cada orbe).
+func update_xp(actual: float, siguiente: float) -> void:
+	if not is_equal_approx(_xp_bar.max_value, siguiente):
+		_xp_bar.max_value = siguiente # Subió de nivel: la barra arranca de nuevo.
+		_xp_bar.value = 0.0
+	if _tween_xp != null and _tween_xp.is_valid():
+		_tween_xp.kill()
+	_tween_xp = create_tween()
+	_tween_xp.tween_property(_xp_bar, ^"value", actual, 0.12)
+	_xp_label.text = "%d / %d XP" % [floori(actual), roundi(siguiente)]
+
+
+## "Núcleo Nv. X" + badge dorado si hay Puntos de Maestría sin gastar.
+func update_nivel(nivel: int, puntos: int) -> void:
+	_nivel_label.text = "Núcleo Nv. %d" % nivel
+	_puntos_badge.visible = puntos > 0
+	_puntos_badge.text = "+%d pto%s" % [puntos, "" if puntos == 1 else "s"]
 
 
 ## Escudo del Núcleo: se agrega al texto de vida ("+20 escudo").
@@ -93,9 +117,15 @@ func update_reliquias(nombres: PackedStringArray) -> void:
 	_reliquias_label.text = "Reliquias: " + ", ".join(nombres)
 
 
-func show_game_over(oleada_alcanzada: int = 0, fragmentos_ganados: int = 0) -> void:
+func show_game_over(oleada_alcanzada: int = 0, fragmentos_ganados: int = 0,
+		nivel_cuenta: int = 1, niveles_subidos: int = 0, xp_cuenta: float = 0.0) -> void:
+	var cuenta: String = "Cuenta Nv. %d   ·   +%d XP" % [nivel_cuenta, roundi(xp_cuenta)]
+	if niveles_subidos > 0:
+		cuenta += "   ·   ¡%d nivel%s de cuenta!" % [niveles_subidos,
+				"" if niveles_subidos == 1 else "es"]
 	_game_over_label.text = ("EL NÚCLEO HA CAÍDO\n"
-			+ "Oleada alcanzada: %d   ·   +%d Fragmentos Arcanos\n\n" % [oleada_alcanzada, fragmentos_ganados]
+			+ "Oleada alcanzada: %d   ·   +%d Fragmentos Arcanos\n" % [oleada_alcanzada, fragmentos_ganados]
+			+ cuenta + "\n\n"
 			+ "Enter: reintentar   ·   Esc: menú principal")
 	_game_over_label.show()
 

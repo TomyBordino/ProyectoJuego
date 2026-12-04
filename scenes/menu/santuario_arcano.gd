@@ -5,7 +5,7 @@ extends VBoxContainer
 
 signal volver_presionado
 
-@onready var _filas: VBoxContainer = $Filas
+@onready var _filas: VBoxContainer = $Desplazamiento/Filas
 @onready var _boton_volver: Button = $BotonVolver
 
 
@@ -34,7 +34,7 @@ func _crear_fila(mejora: MejoraPermanenteData) -> Control:
 
 	var textos := VBoxContainer.new()
 	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	textos.add_child(UIUtil.crear_label("%s   Nv %d/%d" % [mejora.nombre, nivel, mejora.nivel_maximo],
+	textos.add_child(UIUtil.crear_label("%s   %s" % [mejora.nombre, mejora.describir_nivel(nivel)],
 			19, Color(0.8, 0.65, 1.0)))
 	textos.add_child(UIUtil.crear_label(mejora.descripcion, 14, Color(0.8, 0.8, 0.88), true))
 	fila.add_child(textos)

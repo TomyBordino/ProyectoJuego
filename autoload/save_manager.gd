@@ -11,7 +11,8 @@ extends Node
 signal datos_cambiados
 
 const RUTA_GUARDADO: String = "user://save_data.json"
-const VERSION_GUARDADO: int = 1
+## v2: nivel/XP de cuenta y mejoras sin tope (los guardados v1 se leen igual).
+const VERSION_GUARDADO: int = 2
 const CATALOGO: CatalogoMeta = preload("res://resources/meta/catalogo_meta.tres")
 
 ## IDs de mejoras que lee la partida (ver Main._aplicar_meta_progresion).
@@ -19,6 +20,14 @@ const MEJORA_VIDA: StringName = &"vida_maxima_extra"
 const MEJORA_ESENCIA: StringName = &"esencia_inicial"
 const MEJORA_RANURAS: StringName = &"ranuras_iniciales"
 const MEJORA_SUERTE: StringName = &"suerte_tienda"
+const MEJORA_XP: StringName = &"multiplicador_xp"
+const MEJORA_INTERES: StringName = &"interes_economico"
+
+## Nivel de cuenta: XP necesaria para pasar del nivel N al N+1.
+const XP_CUENTA_BASE: float = 100.0
+const EXPONENTE_XP_CUENTA: float = 1.35
+## Fragmentos de regalo por cada nivel de cuenta que se sube.
+const FRAGMENTOS_POR_NIVEL_CUENTA: int = 10
 
 ## Fragmentos al terminar = oleada alcanzada × este valor.
 const FRAGMENTOS_POR_OLEADA: int = 5
@@ -27,6 +36,13 @@ var fragmentos_arcanos: int = 0
 var mejoras_permanentes: Dictionary = {} ## StringName id -> int nivel
 var nucleos_desbloqueados: Array[String] = []
 var mejor_oleada: int = 0
+## Meta-progresión incremental: la XP de cada partida se acumula en la cuenta.
+var nivel_cuenta: int = 1
+var xp_cuenta: float = 0.0
+## Resultado de la última partida (para la pantalla de fin): niveles de
+## cuenta subidos y XP aportada.
+var ultimos_niveles_cuenta: int = 0
+var ultima_xp_cuenta: float = 0.0
 var partidas_jugadas: int = 0
 ## Núcleo elegido en el menú (se guarda como "último usado").
 var nucleo_seleccionado: StringName = &"estandar"
@@ -83,15 +99,42 @@ func calcular_fragmentos(oleada_alcanzada: int) -> int:
 	return maxi(oleada_alcanzada, 0) * FRAGMENTOS_POR_OLEADA
 
 
-## Llamar una vez al terminar la partida. Devuelve los fragmentos ganados.
-func registrar_fin_partida(oleada_alcanzada: int) -> int:
+## Llamar una vez al terminar la partida. Devuelve los fragmentos ganados
+## (incluye el regalo por cada nivel de cuenta subido).
+func registrar_fin_partida(oleada_alcanzada: int, xp_partida: float = 0.0) -> int:
 	var ganados: int = calcular_fragmentos(oleada_alcanzada)
+	var niveles: int = sumar_xp_cuenta(xp_partida)
+	ganados += niveles * FRAGMENTOS_POR_NIVEL_CUENTA
 	fragmentos_arcanos += ganados
 	mejor_oleada = maxi(mejor_oleada, oleada_alcanzada)
 	partidas_jugadas += 1
 	guardar()
 	datos_cambiados.emit()
 	return ganados
+
+
+# --- Nivel de cuenta ----------------------------------------------------------
+
+static func xp_para_nivel_cuenta(nivel: int) -> float:
+	return floorf(XP_CUENTA_BASE * pow(float(nivel), EXPONENTE_XP_CUENTA))
+
+
+## Suma XP a la cuenta; devuelve cuántos niveles subió. No guarda.
+func sumar_xp_cuenta(cantidad: float) -> int:
+	var niveles: int = 0
+	xp_cuenta += maxf(cantidad, 0.0)
+	while xp_cuenta >= xp_para_nivel_cuenta(nivel_cuenta):
+		xp_cuenta -= xp_para_nivel_cuenta(nivel_cuenta)
+		nivel_cuenta += 1
+		niveles += 1
+	ultimos_niveles_cuenta = niveles
+	ultima_xp_cuenta = maxf(cantidad, 0.0)
+	return niveles
+
+
+## Interés de fin de oleada (mejora "Interés Arcano"), con tope del 20%.
+func get_porcentaje_interes() -> float:
+	return minf(get_valor_mejora(MEJORA_INTERES), 0.2)
 
 
 # --- Mejoras permanentes -------------------------------------------------------
@@ -160,6 +203,8 @@ func _restablecer_valores_por_defecto() -> void:
 	mejoras_permanentes = {}
 	mejor_oleada = 0
 	partidas_jugadas = 0
+	nivel_cuenta = 1
+	xp_cuenta = 0.0
 	nucleos_desbloqueados.clear()
 	for nucleo: NucleoData in CATALOGO.nucleos:
 		if nucleo.desbloqueado_por_defecto:
@@ -179,6 +224,8 @@ func _a_diccionario() -> Dictionary:
 		"nucleos_desbloqueados": nucleos_desbloqueados,
 		"mejor_oleada": mejor_oleada,
 		"partidas_jugadas": partidas_jugadas,
+		"nivel_cuenta": nivel_cuenta,
+		"xp_cuenta": xp_cuenta,
 		"ultimo_nucleo": String(nucleo_seleccionado),
 	}
 
@@ -189,6 +236,8 @@ func _cargar_desde_diccionario(datos: Dictionary) -> void:
 	fragmentos_arcanos = maxi(int(datos.get("fragmentos_arcanos", 0)), 0)
 	mejor_oleada = maxi(int(datos.get("mejor_oleada", 0)), 0)
 	partidas_jugadas = maxi(int(datos.get("partidas_jugadas", 0)), 0)
+	nivel_cuenta = maxi(int(datos.get("nivel_cuenta", 1)), 1)
+	xp_cuenta = maxf(float(datos.get("xp_cuenta", 0.0)), 0.0)
 
 	var mejoras: Variant = datos.get("mejoras_permanentes", {})
 	if mejoras is Dictionary:
@@ -196,7 +245,7 @@ func _cargar_desde_diccionario(datos: Dictionary) -> void:
 			var id := StringName(str(clave))
 			var mejora: MejoraPermanenteData = CATALOGO.get_mejora(id)
 			if mejora != null:
-				mejoras_permanentes[id] = clampi(int(mejoras[clave]), 0, mejora.nivel_maximo)
+				mejoras_permanentes[id] = mejora.limitar_nivel(int(mejoras[clave]))
 
 	var nucleos: Variant = datos.get("nucleos_desbloqueados", [])
 	if nucleos is Array:

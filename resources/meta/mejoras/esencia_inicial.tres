@@ -6,10 +6,10 @@
 script = ExtResource("1_mejora")
 id = &"esencia_inicial"
 nombre = "Reserva de Esencia"
-descripcion = "Empezás cada partida con Esencia extra."
-nivel_maximo = 5
-costo_base = 15
-crecimiento_costo = 1.5
-valor_por_nivel = 15.0
+descripcion = "Empezás cada partida con Esencia extra (+5 por nivel, sin tope)."
+nivel_maximo = 0
+costo_base = 12
+crecimiento_costo = 1.25
+valor_por_nivel = 5.0
 formato_valor = "+%d Esencia"
 escala_visual = 1.0

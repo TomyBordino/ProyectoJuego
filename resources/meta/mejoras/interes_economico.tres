@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MejoraPermanenteData" format=3]
+
+[ext_resource type="Script" path="res://resources/meta/mejora_permanente_data.gd" id="1_mejora"]
+
+[resource]
+script = ExtResource("1_mejora")
+id = &"interes_economico"
+nombre = "Interés Arcano"
+descripcion = "Al cerrar cada oleada ganás un % de la Esencia que no gastaste (+2% por nivel, máximo 20%)."
+nivel_maximo = 10
+costo_base = 30
+crecimiento_costo = 1.25
+valor_por_nivel = 0.02
+formato_valor = "+%d%% interés"
+escala_visual = 100.0

@@ -12,6 +12,7 @@ vida_base = 450
 velocidad = 28.0
 danio_contacto = 40
 recompensa_esencia = 40
+xp_otorgada = 100.0
 resistencia_empuje = 0.95
 cuenta_para_oleada = false
 oleada_minima = 999

@@ -9,6 +9,8 @@ extends RefCounted
 ##   - armadura: daño plano que se resta a cada golpe recibido (mín. 1).
 ##   - suerte: mejora la rareza de las ofertas de la tienda.
 ##   - ranuras_desbloqueadas: ranuras del anillo (4..8).
+##   - bonus_prob_critico / bonus_danio_critico: se SUMAN a la probabilidad
+##     y al multiplicador crítico de cada runa (Maestría "Precisión").
 
 signal cambiadas
 
@@ -25,6 +27,8 @@ var escudo_maximo: int = 0
 var armadura: int = 0
 var suerte: float = 0.0
 var ranuras_desbloqueadas: int = RANURAS_MINIMAS
+var bonus_prob_critico: float = 0.0
+var bonus_danio_critico: float = 0.0
 
 
 func get_multiplicador_danio() -> float:
@@ -49,6 +53,12 @@ func desbloquear_ranura() -> bool:
 
 func set_ranuras(cantidad: int) -> void:
 	ranuras_desbloqueadas = clampi(cantidad, RANURAS_MINIMAS, RANURAS_MAXIMAS)
+	cambiadas.emit()
+
+
+func aplicar_bono_critico(probabilidad: float, danio: float) -> void:
+	bonus_prob_critico += probabilidad
+	bonus_danio_critico += danio
 	cambiadas.emit()
 
 

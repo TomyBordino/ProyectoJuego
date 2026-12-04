@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://scenes/core/pulso_sobrecarga.gd" id="14_pulso"]
 [ext_resource type="Script" path="res://scenes/core/enfoque_prioridad.gd" id="15_enfoque"]
 [ext_resource type="Script" path="res://scenes/core/energia_nucleo_visual.gd" id="17_energia"]
+[ext_resource type="Script" path="res://scenes/core/nivel_manager.gd" id="18_nivel"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
 resource_local_to_scene = true
@@ -52,6 +53,9 @@ gestor = NodePath("../GestorDeRunas")
 [node name="AnilloRunasVisual" type="Node2D" parent="." node_paths=PackedStringArray("gestor")]
 script = ExtResource("11_anillo")
 gestor = NodePath("../GestorDeRunas")
+
+[node name="NivelManager" type="Node" parent="."]
+script = ExtResource("18_nivel")
 
 [node name="FlashComponent" type="Node" parent="."]
 script = ExtResource("13_flash_component")

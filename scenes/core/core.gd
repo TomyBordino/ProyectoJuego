@@ -35,6 +35,7 @@ var _sin_danio: float = 0.0
 @onready var pulso: PulsoSobrecarga = $PulsoSobrecarga
 @onready var enfoque: EnfoquePrioridad = $EnfoquePrioridad
 @onready var energia: EnergiaNucleoVisual = $EnergiaNucleo
+@onready var nivel: NivelManager = $NivelManager
 
 
 func _ready() -> void:
@@ -43,6 +44,7 @@ func _ready() -> void:
 	runas.pago_vida = pagar_vida
 	runas.estadisticas_nucleo = estadisticas
 	estadisticas.cambiadas.connect(_on_estadisticas_cambiadas)
+	nivel.nucleo_subio_nivel.connect(_on_nucleo_subio_nivel)
 
 
 func _process(delta: float) -> void:
@@ -126,6 +128,17 @@ func set_controles_activos(activos: bool) -> void:
 	enfoque.activo = activos
 	if not activos:
 		enfoque.limpiar()
+
+
+## Subida de nivel: onda dorada expansiva + "¡NIVEL UP!" en dorado HDR.
+func _on_nucleo_subio_nivel(nuevo_nivel: int) -> void:
+	var onda := AnilloExpansivo.new()
+	Efectos.agregar(self, onda)
+	onda.lanzar(global_position, 200.0, Color(1.0, 0.8, 0.3), 0.55, radius, 8.0, 3.0)
+	var texto := TextoFlotante.new()
+	Efectos.agregar(self, texto)
+	texto.mostrar(global_position + Vector2(0.0, -radius - 24.0),
+			"¡NIVEL UP!  Nv. %d" % nuevo_nivel, Color(2.4, 1.9, 0.6))
 
 
 func _on_died() -> void:

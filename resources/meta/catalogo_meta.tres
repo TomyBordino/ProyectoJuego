@@ -10,8 +10,10 @@
 [ext_resource type="Resource" path="res://resources/meta/mejoras/esencia_inicial.tres" id="m1"]
 [ext_resource type="Resource" path="res://resources/meta/mejoras/ranuras_iniciales.tres" id="m2"]
 [ext_resource type="Resource" path="res://resources/meta/mejoras/suerte_tienda.tres" id="m3"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/multiplicador_xp.tres" id="m4"]
+[ext_resource type="Resource" path="res://resources/meta/mejoras/interes_economico.tres" id="m5"]
 
 [resource]
 script = ExtResource("1_catalogo")
 nucleos = Array[ExtResource("2_nucleo_data")]([ExtResource("n0"), ExtResource("n1"), ExtResource("n2")])
-mejoras = Array[ExtResource("3_mejora_data")]([ExtResource("m0"), ExtResource("m1"), ExtResource("m2"), ExtResource("m3")])
+mejoras = Array[ExtResource("3_mejora_data")]([ExtResource("m0"), ExtResource("m1"), ExtResource("m2"), ExtResource("m3"), ExtResource("m4"), ExtResource("m5")])

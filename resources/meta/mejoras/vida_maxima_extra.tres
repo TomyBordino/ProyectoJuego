@@ -6,10 +6,10 @@
 script = ExtResource("1_mejora")
 id = &"vida_maxima_extra"
 nombre = "Corazón Cristalino"
-descripcion = "Más vida máxima para el Núcleo."
-nivel_maximo = 5
+descripcion = "Más vida máxima para el Núcleo (+15 por nivel, sin tope)."
+nivel_maximo = 0
 costo_base = 20
-crecimiento_costo = 1.5
+crecimiento_costo = 1.25
 valor_por_nivel = 15.0
 formato_valor = "+%d vida"
 escala_visual = 1.0

@@ -35,7 +35,9 @@ func _mostrar(panel: Control) -> void:
 
 
 func _refrescar_info() -> void:
-	_info.text = "Fragmentos Arcanos: %d   ·   Mejor oleada: %d   ·   Partidas: %d" % [
+	_info.text = "Cuenta Nv. %d (%d/%d XP)   ·   Fragmentos Arcanos: %d   ·   Mejor oleada: %d   ·   Partidas: %d" % [
+		SaveManager.nivel_cuenta, floori(SaveManager.xp_cuenta),
+		roundi(SaveManager.xp_para_nivel_cuenta(SaveManager.nivel_cuenta)),
 		SaveManager.fragmentos_arcanos, SaveManager.mejor_oleada, SaveManager.partidas_jugadas]
 
 

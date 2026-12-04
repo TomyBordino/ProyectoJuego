@@ -440,6 +440,9 @@ func _recalcular_estadisticas() -> void:
 		if estadisticas_nucleo != null: # Poder Arcano y Celeridad del Núcleo.
 			stats.multiplicador_global_danio = estadisticas_nucleo.get_multiplicador_danio()
 			stats.multiplicador_global_cooldown = estadisticas_nucleo.get_multiplicador_cooldown()
+			# Maestría "Precisión" (nivel del Núcleo).
+			stats.probabilidad_critico += estadisticas_nucleo.bonus_prob_critico
+			stats.multiplicador_critico += estadisticas_nucleo.bonus_danio_critico
 		var aplicados: Dictionary = {} # Evita aplicar 2 veces el mismo modificador.
 		# Hacia la derecha: cada modificador tiene a esta ACTIVA a su izquierda.
 		_aplicar_cadena(i, stats, 1, aplicados)
