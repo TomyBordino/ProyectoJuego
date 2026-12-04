@@ -166,6 +166,10 @@ func _physics_process(delta: float) -> void:
 	_tiempo_vida += delta
 	if _sprite == null:
 		queue_redraw() # Núcleo que late y frente que sigue al objetivo.
+	else:
+		# Gira suave hacia el Núcleo. Es local: el bamboleo del padre se suma.
+		_sprite.rotation = lerp_angle(_sprite.rotation, _angulo_sprite_deseado(),
+				1.0 - exp(-data.velocidad_giro_sprite * delta))
 
 
 # --- Material y animaciones procedurales -----------------------------------
@@ -211,8 +215,12 @@ func _crear_sprite() -> void:
 	_sprite.texture = textura
 	_sprite.use_parent_material = true
 	_sprite.show_behind_parent = true # Quemadura y escudo se dibujan encima.
-	var ancho: float = data.radio * 2.0 * data.escala_sprite
-	_sprite.scale = Vector2.ONE * ancho / float(maxi(textura.get_width(), textura.get_height()))
+	if data.escala_sprite != Vector2.ZERO:
+		_sprite.scale = data.escala_sprite
+	else:
+		var ancho: float = data.radio * 2.0 * data.tamano_sprite_relativo
+		_sprite.scale = Vector2.ONE * ancho / float(maxi(textura.get_width(), textura.get_height()))
+	_sprite.rotation = _angulo_sprite_deseado()
 	add_child(_sprite)
 	# El ruido sigue la UV del sprite: la disolución lo recorre entero.
 	_material_disolucion.set_shader_parameter(&"usar_uv", true)
@@ -647,6 +655,11 @@ func _silueta(forma: EnemigoData.Forma, r: float, frente: float) -> PackedVector
 		EnemigoData.Forma.OCTOGONO:
 			return _poligono_regular(8, r, frente + TAU / 16.0)
 	return _poligono_regular(16, r, 0.0)
+
+
+## Rotación local del sprite para que su "frente" mire al objetivo.
+func _angulo_sprite_deseado() -> float:
+	return _get_angulo_frente() + deg_to_rad(data.orientacion_sprite)
 
 
 func _get_angulo_frente() -> float:

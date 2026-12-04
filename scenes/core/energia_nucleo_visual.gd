@@ -31,6 +31,8 @@ const SHADER_ENERGIA: Shader = preload("res://shaders/energia_nucleo.gdshader")
 @export var tamano_sprite_relativo: float = 0.9
 ## Multiplicador HDR: > 1 hace florecer el centro brillante del PNG.
 @export var brillo_sprite: float = 1.15
+## Giro lento y constante del cristal (rad/s). Se duplica en Sobrecarga.
+@export var velocidad_rotacion_sprite: float = 0.3
 
 @export_group("Latido")
 @export var escala_latido: float = 1.05
@@ -98,6 +100,7 @@ func _process(delta: float) -> void:
 	_fase += delta * velocidad_flujo * lerpf(1.0, multiplicador_sobrecarga, sobrecarga)
 	_material.set_shader_parameter(&"fase", _fase)
 	if _sprite != null:
+		_sprite.rotation += velocidad_rotacion_sprite * (1.0 + sobrecarga) * delta
 		# Más brillo en Sobrecarga y al recibir golpes; se apaga con la vida.
 		var brillo: float = brillo_sprite * lerpf(0.55, 1.0, _vida) \
 				* (1.0 + sobrecarga * 0.6) + destello * 1.5

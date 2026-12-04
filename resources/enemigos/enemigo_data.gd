@@ -28,12 +28,21 @@ enum Forma {
 @export var forma: Forma = Forma.ORBE
 
 @export_group("Sprite")
-## PNG opcional del arquetipo (se carga por ruta, así el recurso no se rompe
-## si el archivo todavía no existe). Sin sprite se dibuja la forma procedural.
+## Textura del arquetipo asignada en el Inspector (tiene prioridad).
+@export var textura_sprite: Texture2D
+## Alternativa por ruta: se carga solo si el archivo existe, así el .tres no
+## se rompe mientras el PNG no esté. Sin ninguna de las dos, forma procedural.
 @export_file("*.png") var ruta_sprite: String = ""
-## Ancho del sprite en pantalla = diámetro de colisión × este factor
-## (el arte suele dejar aire alrededor del cuerpo).
-@export var escala_sprite: float = 1.6
+## Escala fija del Sprite2D (p. ej. 0.25, 0.25). (0, 0) = automática según
+## `tamano_sprite_relativo`, que sirve para cualquier resolución de PNG.
+@export var escala_sprite: Vector2 = Vector2.ZERO
+## Ancho en pantalla = diámetro de colisión × este factor (modo automático).
+@export var tamano_sprite_relativo: float = 1.6
+## Hacia dónde mira el dibujo: 90 = hacia arriba (lo usual en arte top-down),
+## 0 = hacia la derecha.
+@export_range(-180.0, 180.0, 1.0, "suffix:°") var orientacion_sprite: float = 90.0
+## Qué tan rápido gira para mirar al Núcleo (más alto = más brusco).
+@export var velocidad_giro_sprite: float = 6.0
 
 @export_group("Estadísticas")
 @export var vida_base: int = 20
@@ -86,8 +95,10 @@ func tiene_escudo() -> bool:
 	return escudo_maximo > 0
 
 
-## Textura del arquetipo o null si no hay PNG (o todavía no se importó).
+## Textura del arquetipo o null si no hay (o el PNG todavía no se importó).
 func cargar_sprite() -> Texture2D:
+	if textura_sprite != null:
+		return textura_sprite
 	if ruta_sprite.is_empty() or not ResourceLoader.exists(ruta_sprite):
 		return null
 	return load(ruta_sprite) as Texture2D

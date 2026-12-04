@@ -10,6 +10,8 @@ extends CanvasLayer
 
 const ALFA_INACTIVO: float = 0.35
 const ANCHO: float = 200.0
+## Margen desde el borde izquierdo (igual que el HUD).
+const MARGEN_IZQUIERDO: float = 20.0
 
 @export var manager: SinergiaManager
 
@@ -32,8 +34,8 @@ func _construir() -> void:
 	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fondo.anchor_top = 0.5
 	fondo.anchor_bottom = 0.5
-	fondo.offset_left = 8.0
-	fondo.offset_right = 8.0 + ANCHO
+	fondo.offset_left = MARGEN_IZQUIERDO
+	fondo.offset_right = MARGEN_IZQUIERDO + ANCHO
 	fondo.offset_top = -170.0
 	fondo.offset_bottom = 170.0
 	# Si el contenido mide más de 340 px, crece parejo hacia arriba y abajo.

@@ -18,6 +18,11 @@ extends Node2D
 @onready var _estado: EstadoPartida = $EstadoPartida
 const RUTA_SUELO: String = "res://assets/sprites/arena_floor.png"
 
+@onready var _suelo: Node2D = $Suelo
+@onready var _suelo_procedural: ColorRect = $Suelo/Procedural
+@onready var _suelo_textura: Sprite2D = $Suelo/Textura
+var _suelo_base: Vector2 = Vector2.ZERO
+
 @onready var _hud: HUD = $HUD
 @onready var _tienda: TiendaUI = $TiendaUI
 @onready var _camara: CamaraPrincipal = $Camara
@@ -30,9 +35,10 @@ const RANURAS_BASE: int = 4
 @export_group("Suelo")
 ## false = una sola imagen centrada que cubre la pantalla; true = mosaico.
 @export var suelo_en_mosaico: bool = false
-## < 1 oscurece el suelo para que no compita con los disparos.
-@export_range(0.2, 1.0, 0.05) var brillo_suelo: float = 0.8
 @export var margen_suelo: float = 64.0
+## Profundidad: el suelo acompaña solo esta fracción del desplazamiento de
+## la cámara con el mouse, así parece estar más lejos que el combate.
+@export_range(0.0, 1.0, 0.05) var parallax_suelo: float = 0.4
 
 @export_group("Legibilidad")
 ## Con muchos proyectiles aliados se vuelven semitransparentes (>25: 0.70,
@@ -46,7 +52,7 @@ var _ultima_oleada_superada: int = 0
 
 func _ready() -> void:
 	_configurar_glow()
-	_crear_suelo()
+	_configurar_suelo()
 	var centro: Vector2 = get_viewport_rect().size * 0.5
 	_core.global_position = centro
 	_camara.global_position = centro
@@ -82,6 +88,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	# Parallax: la cámara se corre `offset_mouse`; el suelo lo acompaña en
+	# parte (se ve desplazarse menos que el combate = está "más abajo").
+	_suelo.position = _suelo_base + _camara.offset_mouse * parallax_suelo
 	JuiceManager.legibilidad_habilitada = atenuar_proyectiles
 	JuiceManager.actualizar_legibilidad_proyectiles(_projectiles)
 
@@ -222,30 +231,34 @@ func _configurar_glow() -> void:
 	entorno.glow_hdr_luminance_cap = 12.0
 
 
-## Suelo de la arena desde res://assets/sprites/arena_floor.png (si existe).
-## Centrado: un único dibujo que cubre la pantalla (ideal si tiene un motivo
-## central). Mosaico: repite la textura (para texturas seamless).
-func _crear_suelo() -> void:
-	if not ResourceLoader.exists(RUTA_SUELO):
-		return # Sin PNG queda el color de fondo del proyecto.
-	var textura := load(RUTA_SUELO) as Texture2D
+## Suelo de la arena: arena_floor.png si existe (centrado o en mosaico);
+## si no, el shader procedural suelo_arena. El nodo Suelo ya trae el
+## modulate oscuro (0.55, 0.58, 0.65) para no restarle contraste al combate.
+func _configurar_suelo() -> void:
+	var pantalla: Vector2 = get_viewport_rect().size
+	# Margen extra: el desplazamiento con el mouse y el temblor no muestran bordes.
+	var cubrir: Vector2 = pantalla + Vector2.ONE * margen_suelo * 2.0
+	_suelo_base = Vector2.ZERO
+	_suelo.position = _suelo_base
+	_suelo_procedural.position = -Vector2.ONE * margen_suelo
+	_suelo_procedural.size = cubrir
+	# El centro de las runas, en coordenadas locales del ColorRect.
+	(_suelo_procedural.material as ShaderMaterial).set_shader_parameter(&"centro",
+			pantalla * 0.5 + Vector2.ONE * margen_suelo)
+
+	var textura: Texture2D = null
+	if ResourceLoader.exists(RUTA_SUELO):
+		textura = load(RUTA_SUELO) as Texture2D
+	_suelo_textura.visible = textura != null
+	_suelo_procedural.visible = textura == null
 	if textura == null:
 		return
-	var pantalla: Vector2 = get_viewport_rect().size
-	# Margen extra para que el temblor de cámara no muestre los bordes.
-	var cubrir: Vector2 = pantalla + Vector2.ONE * margen_suelo * 2.0
-	var suelo := Sprite2D.new()
-	suelo.name = &"Suelo"
-	suelo.texture = textura
-	suelo.z_index = -100
-	suelo.position = pantalla * 0.5
-	suelo.modulate = Color(brillo_suelo, brillo_suelo, brillo_suelo)
+	_suelo_textura.texture = textura
+	_suelo_textura.position = pantalla * 0.5
 	if suelo_en_mosaico:
-		suelo.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		suelo.region_enabled = true
-		suelo.region_rect = Rect2(Vector2.ZERO, cubrir)
+		_suelo_textura.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		_suelo_textura.region_enabled = true
+		_suelo_textura.region_rect = Rect2(Vector2.ZERO, cubrir)
 	else:
 		var escala: float = maxf(cubrir.x / textura.get_width(), cubrir.y / textura.get_height())
-		suelo.scale = Vector2.ONE * escala
-	add_child(suelo)
-	move_child(suelo, 0)
+		_suelo_textura.scale = Vector2.ONE * escala

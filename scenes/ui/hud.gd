@@ -6,13 +6,13 @@ extends CanvasLayer
 var _texto_vida: String = ""
 var _texto_escudo: String = ""
 
-@onready var _health_bar: ProgressBar = $TopLeft/HealthBar
-@onready var _health_label: Label = $TopLeft/HealthLabel
-@onready var _oleada_label: Label = $TopLeft/OleadaLabel
-@onready var _esencia_label: Label = $TopLeft/EsenciaLabel
-@onready var _kills_label: Label = $TopLeft/KillsLabel
+@onready var _health_bar: ProgressBar = $MargenSuperior/TopLeft/HealthBar
+@onready var _health_label: Label = $MargenSuperior/TopLeft/HealthLabel
+@onready var _oleada_label: Label = $MargenSuperior/TopLeft/OleadaLabel
+@onready var _esencia_label: Label = $MargenSuperior/TopLeft/EsenciaLabel
+@onready var _kills_label: Label = $MargenSuperior/TopLeft/KillsLabel
 @onready var _game_over_label: Label = $GameOverLabel
-@onready var _reliquias_label: Label = $TopLeft/ReliquiasLabel
+@onready var _reliquias_label: Label = $MargenSuperior/TopLeft/ReliquiasLabel
 @onready var _barra_jefe: Control = $BarraJefe
 @onready var _nombre_jefe: Label = $BarraJefe/NombreJefe
 @onready var _vida_jefe: ProgressBar = $BarraJefe/VidaJefe
