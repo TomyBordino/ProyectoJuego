@@ -19,7 +19,6 @@ const COLOR_ESCUDO: Color = Color(0.85, 0.95, 1.0)
 const COLOR_SOBRECARGA: Color = Color(0.6, 0.95, 1.0)
 const COLOR_PIEDRA: Color = Color(0.55, 0.55, 0.6)
 const ESCENA_NUMERO: PackedScene = preload("res://scenes/efectos/damage_number.tscn")
-const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_muerte.tscn")
 
 @export var data: EnemigoData
 
@@ -73,6 +72,20 @@ const ESCENA_PARTICULAS: PackedScene = preload("res://scenes/efectos/particulas_
 @export var intensidad_nucleo: float = 2.2
 @export var grosor_contorno: float = 2.0
 
+@export_group("Arquetipos")
+## Tirador: segundos de carga del ojo (y telégrafo) antes de cada disparo.
+@export var tiempo_carga_disparo: float = 0.6
+## Coloso: velocidad de giro del anillo exterior (rad/s).
+@export var velocidad_anillo_coloso: float = 0.5
+## Enjambre: puntos de su estela.
+@export var puntos_estela: int = 6
+## Escudado: color del arco frontal y duración del destello metálico.
+@export var color_arco_escudo: Color = Color(0.85, 0.9, 1.0)
+@export var duracion_destello_escudo: float = 0.12
+## Fragmentos al morir (entre 4 y 6 según el tamaño).
+@export var fragmentos_minimos: int = 4
+@export var fragmentos_maximos: int = 6
+
 @export_group("Disolución")
 ## Duración de la disolución al morir (el nodo se libera al terminar).
 @export var duracion_disolucion: float = 0.35
@@ -109,6 +122,15 @@ var _mirando_izquierda: bool = false
 var _rebote: float = 0.0
 var _inclinacion: float = 0.0
 var _aplastar: float = 0.0
+## Enjambre: ángulo de vuelo (suavizado) y estela.
+var _angulo_movimiento: float = 0.0
+var _estela: EstelaLinea
+## Escudado: arco frontal (Line2D) y su destello.
+var _arco_escudo: Line2D
+var _tween_arco: Tween
+## Tirador: 0..1 en los últimos `tiempo_carga_disparo` antes de disparar.
+var _carga_ataque: float = 0.0
+var _en_posicion_ataque: bool = false
 ## Tiempo propio para el latido del núcleo (desfasado entre enemigos).
 var _tiempo_vida: float = 0.0
 
@@ -142,6 +164,7 @@ func _ready() -> void:
 	_configurar_material()
 	_crear_sombra()
 	_crear_sprite()
+	_crear_accesorios()
 	# Las balas enemigas (LINEA_RECTA) no aparecen con rebote ni bambolean.
 	_anima_movimiento = data.comportamiento != EnemigoData.Comportamiento.LINEA_RECTA
 	if _anima_movimiento:
@@ -173,18 +196,20 @@ func _physics_process(delta: float) -> void:
 		_empuje = Vector2.ZERO
 
 	var posicion_previa: Vector2 = global_position
+	_en_posicion_ataque = false
 	if is_instance_valid(_target):
 		_actualizar_comportamiento(delta)
 	# Avance propio (sin el empuje): un golpe no lo hace darse vuelta.
 	var avance: Vector2 = global_position - posicion_previa
 	global_position += _empuje * delta
 	_actualizar_orientacion(avance.x)
+	_actualizar_accesorios(avance, delta)
 	if _anima_movimiento:
 		_actualizar_bamboleo(avance.length(), delta)
 	_tiempo_vida += delta
-	if _sprite == null:
-		queue_redraw() # Núcleo que late y paso del constructo.
-	else:
+	if _sprite == null or _carga_ataque > 0.0:
+		queue_redraw() # Núcleo que late, paso del constructo, telégrafo.
+	if _sprite != null:
 		_actualizar_sprite()
 
 
@@ -282,6 +307,59 @@ func _actualizar_sprite() -> void:
 	_sprite.position = Vector2(0.0, data.desplazamiento_sprite_y - _rebote)
 	_sprite.rotation = _inclinacion
 	_sprite.scale = _escala_base_sprite * Vector2(1.0 + _aplastar, 1.0 - _aplastar)
+
+
+## Estela del Enjambre y arco frontal del Escudado (nodos propios: no usan
+## el material de disolución y se ocultan al morir).
+func _crear_accesorios() -> void:
+	if data.forma == EnemigoData.Forma.DARDO and _sprite == null:
+		_estela = EstelaLinea.crear(data.color, data.radio * 0.9, puntos_estela)
+		add_child(_estela)
+		if is_instance_valid(_target):
+			_angulo_movimiento = global_position.direction_to(_target.global_position).angle()
+	if data.escudo_frontal and data.escudo_maximo > 0:
+		_arco_escudo = Line2D.new()
+		_arco_escudo.default_color = color_arco_escudo
+		_arco_escudo.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		_arco_escudo.end_cap_mode = Line2D.LINE_CAP_ROUND
+		var mitad: float = deg_to_rad(data.angulo_escudo * 0.5)
+		var puntos := PackedVector2Array()
+		for i: int in 13:
+			var angulo: float = lerpf(-mitad, mitad, i / 12.0)
+			puntos.append(Vector2.from_angle(angulo) * (data.radio + 7.0))
+		_arco_escudo.points = puntos
+		add_child(_arco_escudo)
+
+
+func _actualizar_accesorios(avance: Vector2, delta: float) -> void:
+	if _estela != null:
+		if avance.length_squared() > 0.01:
+			_angulo_movimiento = lerp_angle(_angulo_movimiento, avance.angle(),
+					1.0 - exp(-12.0 * delta))
+		# La estela nace en la cola del dardo.
+		_estela.registrar(global_position - Vector2.from_angle(_angulo_movimiento) * data.radio * 0.4)
+	if _arco_escudo != null:
+		_arco_escudo.visible = _escudo > 0.0
+		if is_instance_valid(_target):
+			_arco_escudo.rotation = global_position.direction_to(_target.global_position).angle()
+		_arco_escudo.position = Vector2(0.0, -_rebote)
+		_arco_escudo.width = 2.5 + 3.5 * (_escudo / maxf(_escudo_maximo, 1.0))
+	# Carga del Tirador (la ve también el telégrafo).
+	if data.forma == EnemigoData.Forma.TORRETA and _en_posicion_ataque:
+		_carga_ataque = clampf(1.0 - _cooldown_ataque / maxf(tiempo_carga_disparo, 0.01), 0.0, 1.0)
+	else:
+		_carga_ataque = move_toward(_carga_ataque, 0.0, delta * 4.0)
+
+
+## Destello metálico del arco al absorber un golpe.
+func _destellar_escudo() -> void:
+	if _arco_escudo == null:
+		return
+	if _tween_arco != null and _tween_arco.is_valid():
+		_tween_arco.kill()
+	_arco_escudo.modulate = Color(3.0, 3.0, 3.2)
+	_tween_arco = create_tween()
+	_tween_arco.tween_property(_arco_escudo, ^"modulate", Color.WHITE, duracion_destello_escudo)
 
 
 ## Elipse oscura bajo el enemigo (detrás del cuerpo y del sprite).
@@ -404,6 +482,7 @@ func _absorber_con_escudo(danio: Danio) -> int:
 		return danio.cantidad
 	var multiplicador: float = data.multiplicador_elemental_escudo if danio.es_elemental() else 1.0
 	var efectivo: float = danio.cantidad * multiplicador
+	_destellar_escudo() # El escudo absorbió (todo o parte) el golpe.
 	if efectivo < _escudo:
 		_escudo -= efectivo
 		return 0
@@ -471,6 +550,7 @@ func _on_danio_periodico(cantidad: int, reparto: Dictionary) -> void:
 func _procesar_ataque(delta: float) -> void:
 	if data.invocacion == null:
 		return
+	_en_posicion_ataque = true
 	_cooldown_ataque -= delta
 	if _cooldown_ataque > 0.0:
 		return
@@ -521,6 +601,11 @@ func _disolver() -> void:
 	set_physics_process(false)
 	if _sombra != null:
 		create_tween().tween_property(_sombra, ^"modulate:a", 0.0, duracion_disolucion)
+	if _arco_escudo != null:
+		_arco_escudo.hide()
+	if _estela != null:
+		_estela.hide()
+	_carga_ataque = 0.0
 	if _material_disolucion == null or duracion_disolucion <= 0.0:
 		queue_free()
 		return
@@ -597,10 +682,15 @@ func _contagiar_quemadura() -> void:
 			enemigo.aplicar_quemadura(dps)
 
 
+## Muerte por fragmentación geométrica: triángulos del color del enemigo.
 func _emitir_particulas_muerte() -> void:
-	var particulas := ESCENA_PARTICULAS.instantiate() as ParticulasMuerte
-	particulas.configurar(global_position, data.color, data.radio)
-	Efectos.agregar(self, particulas)
+	if data.comportamiento == EnemigoData.Comportamiento.LINEA_RECTA:
+		return # Las balas solo se disuelven.
+	var cantidad: int = clampi(roundi(remap(data.radio, 8.0, 26.0,
+			fragmentos_minimos, fragmentos_maximos)), fragmentos_minimos, fragmentos_maximos)
+	var fragmentos := FragmentosGeometricos.new()
+	Efectos.agregar(self, fragmentos)
+	fragmentos.configurar(global_position, data.color, data.radio, cantidad)
 
 
 func _draw() -> void:
@@ -632,7 +722,9 @@ func _draw() -> void:
 	if _escudo > 0.0:
 		var proporcion: float = _escudo / _escudo_maximo
 		var grosor: float = 2.0 + 3.0 * proporcion
-		if data.escudo_frontal and is_instance_valid(_target):
+		if _arco_escudo != null:
+			pass # El arco frontal es un Line2D propio (_actualizar_accesorios).
+		elif data.escudo_frontal and is_instance_valid(_target):
 			# Restar la inclinación del paso: el escudo apunta siempre al Núcleo.
 			var angulo: float = global_position.direction_to(_target.global_position).angle() \
 					- _inclinacion
@@ -642,6 +734,7 @@ func _draw() -> void:
 		else:
 			draw_arc(Vector2.ZERO, data.radio + 6.0, 0.0, TAU, 32, COLOR_ESCUDO, grosor)
 	draw_set_transform(Vector2.ZERO)
+	_dibujar_telegrafo()
 
 
 ## Transform del paso para dibujar el cuerpo (los Jefes lo usan para su corona).
@@ -659,32 +752,31 @@ func _dibujar_constructo(color_base: Color) -> void:
 	var neon: Color = _hdr(color_base, intensidad_neon)
 	var latido: float = 0.5 + 0.5 * sin(_tiempo_vida * 5.0 + _fase_paso)
 	var nucleo: Color = _hdr(color_base, intensidad_nucleo + latido * 0.8)
-	# Vista 3/4: el constructo no rota hacia el objetivo, solo mira a un lado.
+	var relleno: Color = COLOR_CONSTRUCTO.lerp(color_base, 0.15)
+	# Vista 3/4: los constructos miran a izquierda/derecha; el Enjambre es un
+	# dardo vectorial y apunta hacia donde vuela.
 	var frente: float = PI if _mirando_izquierda else 0.0
-
-	if data.forma == EnemigoData.Forma.ORBE:
-		# Balas: sólidas y brillantes, tienen que leerse al instante.
-		draw_circle(Vector2.ZERO, r, _hdr(color_base, 1.4))
-		draw_circle(Vector2.ZERO, r * 0.55, Color(2.2, 2.2, 2.2))
-		return
-
-	var puntos: PackedVector2Array = _silueta(data.forma, r, frente)
-	draw_colored_polygon(puntos, COLOR_CONSTRUCTO.lerp(color_base, 0.15))
-	var contorno: PackedVector2Array = puntos.duplicate()
-	contorno.append(puntos[0])
-	draw_polyline(contorno, neon, grosor_contorno, true)
+	if data.forma == EnemigoData.Forma.DARDO:
+		frente = _angulo_movimiento
 
 	match data.forma:
+		EnemigoData.Forma.ORBE:
+			# Balas: sólidas y brillantes, tienen que leerse al instante.
+			draw_circle(Vector2.ZERO, r, _hdr(color_base, 1.4))
+			draw_circle(Vector2.ZERO, r * 0.55, Color(2.2, 2.2, 2.2))
+			return
 		EnemigoData.Forma.HEXAGONO:
-			# Grietas de energía desde el núcleo hacia tres vértices.
-			for i: int in 3:
-				var hacia: Vector2 = Vector2.from_angle(frente + TAU * i / 3.0 + 0.3)
-				draw_line(hacia * r * 0.3, hacia * r * 0.85, Color(neon, 0.75), 1.5, true)
+			_dibujar_coloso(r, color_base, neon, relleno, latido)
+			return
 		EnemigoData.Forma.TORRETA:
-			# Cañón hacia el frente con lente brillante en la punta.
-			var eje: Vector2 = Vector2.from_angle(frente)
-			draw_line(eje * r * 0.7, eje * r * 1.7, neon, 2.5, true)
-			draw_circle(eje * r * 1.7, 2.5, nucleo)
+			_dibujar_tirador(r, color_base, neon, relleno, frente)
+			return
+
+	var puntos: PackedVector2Array = _silueta(data.forma, r, frente)
+	draw_colored_polygon(puntos, relleno)
+	draw_polyline(_cerrar(puntos), neon, grosor_contorno, true)
+
+	match data.forma:
 		EnemigoData.Forma.INVOCADOR:
 			# Tres orbes que orbitan.
 			for i: int in 3:
@@ -699,16 +791,68 @@ func _dibujar_constructo(color_base: Color) -> void:
 	draw_circle(Vector2.ZERO, radio_nucleo * (1.0 + latido * 0.15), nucleo)
 
 
+## Coloso: hexágono doble. El anillo exterior gira lento; adentro, un
+## hexágono fijo con grietas y un núcleo de magma que pulsa despacio.
+func _dibujar_coloso(r: float, color_base: Color, neon: Color, relleno: Color,
+		latido: float) -> void:
+	var exterior: PackedVector2Array = _poligono_regular(6, r * 1.12,
+			_tiempo_vida * velocidad_anillo_coloso)
+	draw_colored_polygon(exterior, relleno)
+	draw_polyline(_cerrar(exterior), neon, grosor_contorno + 0.5, true)
+	var interior: PackedVector2Array = _poligono_regular(6, r * 0.7, PI / 6.0)
+	draw_colored_polygon(interior, COLOR_CONSTRUCTO)
+	draw_polyline(_cerrar(interior), Color(neon, 0.7), 1.5, true)
+	# Grietas de magma del hexágono interior hacia el exterior.
+	for i: int in 3:
+		var hacia: Vector2 = Vector2.from_angle(PI / 6.0 + TAU * i / 3.0)
+		draw_line(hacia * r * 0.32, hacia * r * 0.95, Color(neon, 0.6), 1.5, true)
+	var pulso: float = 0.5 + 0.5 * sin(_tiempo_vida * 2.2) # Más lento: es pesado.
+	draw_circle(Vector2.ZERO, r * 0.42 * (1.0 + pulso * 0.12),
+			_hdr(color_base, 0.7 + pulso * 0.5)) # Halo
+	draw_circle(Vector2.ZERO, r * 0.28, _hdr(color_base, intensidad_nucleo + pulso * 1.2))
+	draw_circle(Vector2.ZERO, r * 0.12, Color(2.5, 2.2, 1.6)) # Centro al blanco.
+
+
+## Tirador: rombo alargado con un "ojo" que se carga (crece y brilla) en
+## los últimos `tiempo_carga_disparo` segundos antes de disparar.
+func _dibujar_tirador(r: float, color_base: Color, neon: Color, relleno: Color,
+		frente: float) -> void:
+	var puntos: PackedVector2Array = _rotar(PackedVector2Array([Vector2(r * 1.55, 0.0),
+			Vector2(0.0, r * 0.62), Vector2(-r * 1.15, 0.0), Vector2(0.0, -r * 0.62)]), frente)
+	draw_colored_polygon(puntos, relleno)
+	draw_polyline(_cerrar(puntos), neon, grosor_contorno, true)
+	# Cuencas del ojo: un anillo fino que se cierra mientras carga.
+	var radio_ojo: float = r * 0.3 * (1.0 + _carga_ataque * 0.7)
+	draw_arc(Vector2.ZERO, r * 0.5 * (1.0 - _carga_ataque * 0.35), 0.0, TAU, 20,
+			Color(neon, 0.4 + _carga_ataque * 0.6), 1.0, true)
+	draw_circle(Vector2.ZERO, radio_ojo,
+			_hdr(color_base, intensidad_nucleo + _carga_ataque * 3.0))
+	draw_circle(Vector2.ZERO, radio_ojo * 0.45,
+			Color(1.5, 1.5, 1.5).lerp(Color(3.0, 0.8, 0.8), _carga_ataque))
+
+
+## Línea de telégrafo roja hacia el Núcleo mientras el Tirador carga.
+## Se dibuja sin el transform del paso: apunta exacto al objetivo.
+func _dibujar_telegrafo() -> void:
+	if data.forma != EnemigoData.Forma.TORRETA or _carga_ataque <= 0.0 \
+			or not is_instance_valid(_target):
+		return
+	var destino: Vector2 = to_local(_target.global_position)
+	var desde: Vector2 = destino.normalized() * data.radio * 1.2
+	var listo: bool = _carga_ataque >= 0.95
+	var intensidad: float = 2.0 if listo else 1.0
+	draw_line(desde, destino, Color(1.0 * intensidad, 0.15, 0.15, 0.15 + _carga_ataque * 0.55),
+			1.0 + _carga_ataque * 1.5, true)
+
+
 func _silueta(forma: EnemigoData.Forma, r: float, frente: float) -> PackedVector2Array:
 	match forma:
 		EnemigoData.Forma.DARDO:
-			return _rotar(PackedVector2Array([Vector2(r * 1.3, 0.0), Vector2(-r * 0.85, r * 0.9),
-					Vector2(-r * 0.35, 0.0), Vector2(-r * 0.85, -r * 0.9)]), frente)
-		EnemigoData.Forma.ROMBO, EnemigoData.Forma.TORRETA:
+			return _rotar(PackedVector2Array([Vector2(r * 1.4, 0.0), Vector2(-r * 0.85, r * 0.75),
+					Vector2(-r * 0.35, 0.0), Vector2(-r * 0.85, -r * 0.75)]), frente)
+		EnemigoData.Forma.ROMBO:
 			return _rotar(PackedVector2Array([Vector2(r * 1.15, 0.0), Vector2(0.0, r * 0.85),
 					Vector2(-r * 1.0, 0.0), Vector2(0.0, -r * 0.85)]), frente)
-		EnemigoData.Forma.HEXAGONO:
-			return _poligono_regular(6, r * 1.08, frente)
 		EnemigoData.Forma.CENTINELA:
 			return _poligono_regular(4, r * 1.15, frente + PI * 0.25)
 		EnemigoData.Forma.INVOCADOR:

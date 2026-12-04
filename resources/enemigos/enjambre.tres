@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_data")
 nombre = "Enjambre"
-color = Color(1, 0.35, 0.6, 1)
+color = Color(0.95, 0.12, 0.28, 1)
 radio = 8.0
 forma = 2
 ruta_sprite = "res://assets/sprites/enemigo_enjambre.png"

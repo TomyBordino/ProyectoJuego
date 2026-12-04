@@ -18,6 +18,8 @@ extends Area2D
 @export var rango_rebote: float = 220.0
 ## Multiplicador HDR (>1) para que el proyectil "brille" con el Glow.
 @export var intensidad_brillo: float = 2.2
+## Estela: últimas N posiciones, del color del elemento (0 = sin estela).
+@export var puntos_estela: int = 6
 
 @export_group("Atracción (Orbe)")
 ## Px/s con que arrastra enemigos cercanos hacia sí. 0 = desactivado.
@@ -40,6 +42,7 @@ var _perforaciones_restantes: int = 0
 var _tiempo_vivo: float = 0.0
 var _terminado: bool = false
 var _golpeados: Dictionary = {} ## instance_id -> true
+var _estela: EstelaLinea
 
 
 func preparar(contexto: ContextoHechizo) -> void:
@@ -58,10 +61,17 @@ func _ready() -> void:
 	forma.radius = radius
 	$CollisionShape2D.shape = forma
 	area_entered.connect(_on_area_entered)
+	if puntos_estela > 1:
+		# Color del elemento (stats.color); opacidad 1 en la punta, 0 en la cola.
+		_estela = EstelaLinea.crear(color, radius * 1.6, puntos_estela)
+		add_child(_estela)
+		_estela.registrar(global_position)
 
 
 func _physics_process(delta: float) -> void:
 	global_position += _direction * _stats.velocidad_proyectil * delta
+	if _estela != null:
+		_estela.registrar(global_position)
 	if fuerza_atraccion > 0.0:
 		_atraer_enemigos(delta)
 	_tiempo_vivo += delta
